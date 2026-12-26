@@ -17,6 +17,17 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('dashboard'));
 
+use App\Http\Controllers\AuthController;
+
+// Guest routes (public)
+Route::middleware(['guest'])->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+});
+
+// Inside your existing auth middleware group:
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+
 Route::middleware(['auth'])->group(function () {
 
     // 1. Dashboard (Retail/Wholesale KPIs, Alerts, Owner-only Profit)
@@ -81,4 +92,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('/settings', [SettingController::class, 'edit'])->name('settings.edit');
         Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
     });
+
+    Route::get('/print/{invoice}', [PrintController::class, 'show'])->name('print.show');
+    Route::post('/labels/print', [LabelController::class, 'printLabels'])->name('labels.print');
 });
