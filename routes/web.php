@@ -13,6 +13,10 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SettingController;
+use App\Http\Controllers\StockMovementController;
+use App\Http\Controllers\PurchaseReturnController;
+use App\Http\Controllers\SupplierPaymentController;
+use App\Http\Controllers\SupplierController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn () => redirect()->route('dashboard'));
@@ -110,4 +114,27 @@ Route::middleware(['auth'])->group(function () {
         ->name('credit-notes.print');
     Route::get('/customers/{customer}/khata/print', [CustomerController::class, 'printKhata'])
         ->name('customers.khata.print');
+
+    // Dedicated Stock Ledger & Damage Adjustments
+    Route::get('/stock-ledger', [StockMovementController::class, 'index'])
+        ->name('stock-ledger.index');
+    Route::post('/stock-ledger/adjust', [StockMovementController::class, 'storeAdjustment'])
+        ->name('stock-ledger.adjust');
+
+    // Vendor Damaged Goods / Purchase Returns (Debit Note)
+    Route::middleware('can:manage-purchases')->group(function () {
+        Route::get('/purchases/{purchase}/return', [PurchaseReturnController::class, 'create'])
+            ->name('purchases.return.create');
+        Route::post('/purchases/{purchase}/return', [PurchaseReturnController::class, 'store'])
+            ->name('purchases.return.store');
+    });
+
+    Route::get('/suppliers', [SupplierController::class, 'index'])->name('suppliers.index');
+    Route::post('/suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
+  
+    Route::post('/suppliers/quick-store', [SupplierController::class, 'quickStore'])->name('suppliers.quickStore');
+    Route::put('/suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
+    Route::get('/suppliers/{supplier}', [SupplierController::class, 'show'])->name('suppliers.show');
+    Route::get('/suppliers/{supplier}/statement/print', [SupplierController::class, 'printStatement'])->name('suppliers.statement.print');
+    Route::post('/suppliers/{supplier}/payments', [SupplierPaymentController::class, 'store'])->name('suppliers.payments.store');
 });

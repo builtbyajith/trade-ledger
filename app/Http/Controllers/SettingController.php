@@ -40,6 +40,7 @@ class SettingController extends Controller
             'default_wholesale_format' => 'required|in:a4,a5,thermal_80mm',
             'label_format' => 'required|in:thermal_50x25,thermal_38x25_2up,a4_sticker_sheet',
             'auto_print_on_save' => 'sometimes|boolean',
+            'allow_negative_stock' => 'nullable|boolean',
         ]);
 
         $settings = ShopSetting::firstOrFail();
@@ -50,6 +51,7 @@ class SettingController extends Controller
             'state_name' => $stateName,
             'eway_intra_use_50k' => $request->boolean('eway_intra_use_50k'),
             'auto_print_on_save' => $request->boolean('auto_print_on_save'),
+            'allow_negative_stock' => $request->boolean('allow_negative_stock'),
         ]));
 
         return back()->with('success', 'Shop, E-Way Bill, and Printer settings saved.');

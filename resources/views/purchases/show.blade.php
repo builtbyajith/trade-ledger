@@ -37,6 +37,12 @@
                 Print Page
             </button>
         </div>
+        @can('manage-purchases')
+            <a href="{{ route('purchases.return.create', $purchase) }}"
+            class="px-4 py-2 rounded-lg bg-amber-600 text-white text-sm font-semibold hover:bg-amber-700">
+                Return Damaged to Vendor
+            </a>
+        @endcan
     </div>
 
     <!-- Supplier & ITC Summary Cards -->
@@ -83,6 +89,7 @@
                         <th class="px-4 py-3">#</th>
                         <th class="px-4 py-3">Product / SKU</th>
                         <th class="px-4 py-3">Qty & Unit</th>
+                        <th class="px-4 py-3 text-right">Damaged</th>
                         <th class="px-4 py-3">Base Stock Added</th>
                         <th class="px-4 py-3 text-right">Unit Cost</th>
                         <th class="px-4 py-3 text-right">GST %</th>
@@ -105,6 +112,9 @@
                             </td>
                             <td class="px-4 py-3 font-mono text-xs">
                                 {{ number_format($item->quantity, 3) }} {{ $item->unit_used }}
+                            </td>
+                            <td class="px-4 py-3 text-right font-mono text-xs {{ (float) ($item->damaged_qty ?? 0) > 0 ? 'text-rose-600 font-semibold' : 'text-slate-400' }}">
+                                {{ (float) ($item->damaged_qty ?? 0) > 0 ? number_format($item->damaged_qty, 3) . ' ' . $item->unit_used : '—' }}
                             </td>
                             <td class="px-4 py-3 font-mono text-xs text-emerald-700">
                                 +{{ number_format($item->base_qty_added, 3) }} {{ $item->product?->base_unit ?? '' }}

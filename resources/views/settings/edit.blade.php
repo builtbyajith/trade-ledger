@@ -216,6 +216,32 @@
             </label>
         </div>
 
+        <!-- Inventory / Billing Rule: Allow Negative Stock -->
+        <div class="pt-4 border-t border-slate-200 flex items-start justify-between gap-4">
+            <div>
+                <label for="allow_negative_stock" class="block text-sm font-semibold text-slate-900">
+                    Allow Negative Stock Billing
+                </label>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    When disabled, billing is blocked if item stock is insufficient. When enabled, cashiers see a warning but can still complete urgent bills.
+                </p>
+            </div>
+
+            <label class="relative inline-flex items-center cursor-pointer shrink-0 mt-0.5">
+                <input type="hidden" name="allow_negative_stock" value="0">
+                <input type="checkbox"
+                    id="allow_negative_stock"
+                    name="allow_negative_stock"
+                    value="1"
+                    @checked(old('allow_negative_stock', $settings->allow_negative_stock))
+                    class="sr-only peer">
+                <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-500 rounded-full peer
+                            peer-checked:after:translate-x-full peer-checked:after:border-white after:content-['']
+                            after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border
+                            after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+            </label>
+        </div>
+
         <!-- Submit -->
         <div class="flex justify-end">
             <button type="submit"

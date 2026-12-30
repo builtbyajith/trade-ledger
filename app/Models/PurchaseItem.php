@@ -13,6 +13,7 @@ class PurchaseItem extends Model
         'purchase_id', 'product_id', 'unit_used', 'conversion_factor',
         'quantity', 'base_qty_added', 'unit_cost', 'gst_rate',
         'taxable_amount', 'cgst_amount', 'sgst_amount', 'igst_amount', 'line_total',
+        'damaged_qty', 'accepted_qty'
     ];
 
     protected $casts = [

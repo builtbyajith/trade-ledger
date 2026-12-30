@@ -12,7 +12,8 @@ class Purchase extends Model
         'fy_year', 'supplier_name', 'supplier_gstin', 'supplier_state_code',
         'supplier_invoice_no', 'invoice_date', 'taxable_amount',
         'cgst_amount', 'sgst_amount', 'igst_amount', 'round_off',
-        'grand_total', 'notes', 'user_id',
+        'grand_total', 'notes', 'user_id', 'supplier_id', 'paid_amount',
+        'balance_due', 'payment_status',
     ];
 
     protected $casts = [
@@ -33,5 +34,15 @@ class Purchase extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function returns(): HasMany
+    {
+        return $this->hasMany(PurchaseReturn::class);
+    }
+
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
     }
 }

@@ -49,13 +49,25 @@
                class="flex items-center px-3 py-2 rounded-lg {{ request()->routeIs('products.*') ? 'bg-slate-800 text-white font-semibold' : 'hover:bg-slate-800/60' }}">
                 Products &amp; Barcodes
             </a>
+            <a href="{{ route('stock-ledger.index') }}"
+                class="flex items-center px-3 py-2 rounded-lg {{ request()->routeIs('stock-ledger.*') ? 'bg-slate-800 text-white font-semibold' : 'hover:bg-slate-800/60' }}">
+                    <span>Stock Ledger &amp; Damage</span>
+            </a>
             <a href="{{ route('categories.index') }}"
                class="flex items-center px-3 py-2 rounded-lg {{ request()->routeIs('categories.*') ? 'bg-slate-800 text-white font-semibold' : 'hover:bg-slate-800/60' }}">
                 Categories
             </a>
 
+            
             @can('is-owner')
                 <div class="pt-4 pb-1 px-3 text-[11px] uppercase tracking-wider text-slate-500">Owner Only</div>
+                @can('manage-purchases')
+                    {{-- existing Purchase Entry link --}}
+                    <a href="{{ route('suppliers.index') }}"
+                    class="flex items-center px-3 py-2 rounded-lg {{ request()->routeIs('suppliers.*') ? 'bg-slate-800 text-white font-semibold' : 'hover:bg-slate-800/60' }}">
+                        <span>Suppliers</span>
+                    </a>
+                @endcan
                 <a href="{{ route('purchases.index') }}"
                    class="flex items-center px-3 py-2 rounded-lg {{ request()->routeIs('purchases.*') ? 'bg-slate-800 text-white font-semibold' : 'hover:bg-slate-800/60' }}">
                     Purchases (GSTR-2B ITC)
@@ -69,6 +81,7 @@
                     Shop &amp; Printer Settings
                 </a>
             @endcan
+            
         </nav>
 
         <div class="p-4 border-t border-slate-800 text-xs flex items-center justify-between gap-2">

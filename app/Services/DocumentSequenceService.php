@@ -23,9 +23,10 @@ class DocumentSequenceService
         $shortFy = substr($fy, 2); // 26-27
 
         $prefix = match ($docType) {
-            'tax_invoice' => 'PVC',
-            'estimate'    => 'EST',
-            'credit_note' => 'CN',
+            'tax_invoice' => $settings->invoice_prefix ?? 'INV',
+            'estimate'    => $settings->estimate_prefix ?? 'EST',
+            'credit_note' => $settings->credit_note_prefix ?? 'CN',
+            'debit_note'  => $settings->debit_note_prefix ?? 'DN',
         };
 
         $seq = DB::table('document_sequences')

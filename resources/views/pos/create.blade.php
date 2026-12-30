@@ -212,6 +212,18 @@
                                             <span class="ml-1 px-1 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px]"
                                                   x-text="isLineTaxInclusive(item) ? 'MRP Incl.' : '+ GST Excl.'"></span>
                                         </div>
+                                        <div x-show="isShortStock(item)" x-cloak class="mt-1">
+                                            <template x-if="!allowNegativeStock">
+                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-semibold font-mono">
+                                                    Insufficient stock: <span class="ml-1" x-text="Number(item.current_stock || 0).toFixed(3) + ' ' + item.base_unit + ' available'"></span>
+                                                </span>
+                                            </template>
+                                            <template x-if="allowNegativeStock">
+                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-50 border border-amber-300 text-amber-800 text-[10px] font-semibold font-mono">
+                                                    Will go negative: <span class="ml-1" x-text="Number(item.current_stock || 0).toFixed(3) + ' ' + item.base_unit + ' available'"></span>
+                                                </span>
+                                            </template>
+                                        </div>
                                     </td>
 
                                     <td class="px-3 py-2 align-top">
@@ -401,9 +413,15 @@
                     Walk-in customers cannot have a pending credit balance. Click <strong>'Full Paid'</strong> or select/add a Customer for Khata credit.
                 </div>
 
-                <!-- Submit -->
+                <!-- Negative Stock Block Warning (new) -->
+                <div x-show="hasBlockingStockError" x-cloak
+                    class="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium leading-snug">
+                    One or more items exceed available stock. Reduce the quantity or enable <strong>Allow Negative Stock Billing</strong> in Settings.
+                </div>
+
+                <!-- Submit (updated :disabled) -->
                 <button type="button" @click="submitBill()"
-                        :disabled="submitting || activeBill.items.length === 0 || (activeBill.customer_id === '' && balanceDue > 0)"
+                        :disabled="submitting || activeBill.items.length === 0 || hasBlockingStockError || (activeBill.customer_id === '' && balanceDue > 0)"
                         class="w-full py-2.5 rounded-lg bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition">
                     <span x-show="!submitting">Save &amp; Print Bill</span>
                     <span x-show="submitting" x-cloak>Saving...</span>
@@ -475,493 +493,516 @@
 </div>
 
 <script>
-function posApp() {
-    const STORAGE_KEY = 'pvc_ledger_pos_bills_v2';
-    const homeState = @js($settings->state_code ?? '33');
-    const ewayIntraLimit = @js((bool) ($settings->eway_intra_use_50k ?? false) ? 50000 : (float) ($settings->eway_intra_state_limit ?? 100000));
-    const ewayInterLimit = @js((float) ($settings->eway_inter_state_limit ?? 50000));
-    const customersList = @js($customers->values());
-    const customersMap = @js($customers->keyBy('id'));
-    const productsList = @js($products);
+    function posApp() {
+        const STORAGE_KEY = 'pvc_ledger_pos_bills_v2';
+        const homeState = @js($settings->state_code ?? '33');
+        const allowNegativeStock = @js((bool) ($settings->allow_negative_stock ?? false));
+        const ewayIntraLimit = @js((bool) ($settings->eway_intra_use_50k ?? false) ? 50000 : (float) ($settings->eway_intra_state_limit ?? 100000));
+        const ewayInterLimit = @js((float) ($settings->eway_inter_state_limit ?? 50000));
+        const customersList = @js($customers->values());
+        const customersMap = @js($customers->keyBy('id'));
+        const productsList = @js($products);
 
-    const makeEmptyBill = (num = 1) => ({
-        id: Date.now() + Math.floor(Math.random() * 1000),
-        label: `Bill ${num}`,
-        doc_type: 'tax_invoice',
-        billing_mode: 'retail',
-        customer_id: '',
-        customer_name: 'Walk-in Customer',
-        customer_gstin: '',
-        place_of_supply_code: homeState,
-        invoice_date: '{{ now()->format('Y-m-d') }}',
-        freight_loading_charges: 0,
-        apply_freight_gst: true,
-        paid_amount: 0,
-        payment_mode: 'Cash',
-        vehicle_no: '',
-        transporter_name: '',
-        transporter_id: '',
-        distance_km: '',
-        items: [],
-    });
+        const makeEmptyBill = (num = 1) => ({
+            id: Date.now() + Math.floor(Math.random() * 1000),
+            label: `Bill ${num}`,
+            doc_type: 'tax_invoice',
+            billing_mode: 'retail',
+            customer_id: '',
+            customer_name: 'Walk-in Customer',
+            customer_gstin: '',
+            place_of_supply_code: homeState,
+            invoice_date: '{{ now()->format('Y-m-d') }}',
+            freight_loading_charges: 0,
+            apply_freight_gst: true,
+            paid_amount: 0,
+            payment_mode: 'Cash',
+            vehicle_no: '',
+            transporter_name: '',
+            transporter_id: '',
+            distance_km: '',
+            items: [],
+        });
 
-    return {
-        bills: [makeEmptyBill(1)],
-        activeBillIndex: 0,
-        searchQuery: '',
-        dropdownOpen: false,
-        highlightIndex: 0,
-        errorMsg: '',
-        submitting: false,
-        homeState,
-        productsList,
-        customersList,
-        customersMap,
-        customerModalOpen: false,
-        savingCustomer: false,
-        customerModalError: '',
-        newCustomer: { name: '', phone: '', gstin: '', address: '' },
+        return {
+            bills: [makeEmptyBill(1)],
+            activeBillIndex: 0,
+            searchQuery: '',
+            dropdownOpen: false,
+            highlightIndex: 0,
+            errorMsg: '',
+            submitting: false,
+            homeState,
+            allowNegativeStock,
+            productsList,
+            customersList,
+            customersMap,
+            customerModalOpen: false,
+            savingCustomer: false,
+            customerModalError: '',
+            newCustomer: { name: '', phone: '', gstin: '', address: '' },
 
-        init() {
-            try {
-                const saved = localStorage.getItem(STORAGE_KEY);
-                if (saved) {
-                    const parsed = JSON.parse(saved);
-                    if (Array.isArray(parsed.bills) && parsed.bills.length > 0) {
-                        this.bills = parsed.bills.slice(0, 3).map((b, i) => ({
-                            ...makeEmptyBill(i + 1),
-                            ...b,
-                            customer_id: String(b.customer_id ?? ''),
-                        }));
-                        this.activeBillIndex = Math.min(parsed.activeBillIndex || 0, this.bills.length - 1);
+            init() {
+                try {
+                    const saved = localStorage.getItem(STORAGE_KEY);
+                    if (saved) {
+                        const parsed = JSON.parse(saved);
+                        if (Array.isArray(parsed.bills) && parsed.bills.length > 0) {
+                            this.bills = parsed.bills.slice(0, 3).map((b, i) => ({
+                                ...makeEmptyBill(i + 1),
+                                ...b,
+                                customer_id: String(b.customer_id ?? ''),
+                            }));
+                            this.activeBillIndex = Math.min(parsed.activeBillIndex || 0, this.bills.length - 1);
+                        }
+                    }
+                } catch (e) {}
+
+                // Auto-clamp paid_amount when cart grandTotal decreases
+                this.$watch('totals.grandTotal', (newTotal) => {
+                    if (Number(this.activeBill.paid_amount) > newTotal) {
+                        this.activeBill.paid_amount = newTotal;
+                        this.persist();
+                    }
+                });
+
+                this.$nextTick(() => this.focusSearch());
+            },
+
+            persist() {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                        bills: this.bills,
+                        activeBillIndex: this.activeBillIndex,
+                    }));
+                } catch (e) {}
+            },
+
+            get activeBill() {
+                return this.bills[this.activeBillIndex] || this.bills[0];
+            },
+
+            get isIntraState() {
+                return (this.activeBill.place_of_supply_code || this.homeState) === this.homeState;
+            },
+
+            get filteredProducts() {
+                const q = this.searchQuery.trim().toLowerCase();
+                if (!q) return [];
+                return this.productsList.filter(p =>
+                    (p.name && p.name.toLowerCase().includes(q)) ||
+                    (p.sku && p.sku.toLowerCase().includes(q)) ||
+                    (p.barcode && p.barcode.toLowerCase().includes(q)) ||
+                    (p.hsn_code && p.hsn_code.toLowerCase().includes(q))
+                ).slice(0, 20);
+            },
+
+            baseQtyFor(item) {
+                const factor = (item.secondary_unit && item.unit_used === item.secondary_unit)
+                    ? (Number(item.conversion_factor) || 1)
+                    : 1;
+                return Number(((Number(item.quantity) || 0) * factor).toFixed(3));
+            },
+
+            isShortStock(item) {
+                return this.baseQtyFor(item) > Number(item.current_stock || 0);
+            },
+
+            get hasBlockingStockError() {
+                if (this.allowNegativeStock) return false;
+                return this.activeBill.items.some(item => this.isShortStock(item));
+            },
+
+            focusSearch() {
+                this.$nextTick(() => {
+                    if (this.$refs.searchInput) this.$refs.searchInput.focus();
+                });
+            },
+
+            moveHighlight(step) {
+                const len = this.filteredProducts.length;
+                if (len === 0) return;
+                this.dropdownOpen = true;
+                this.highlightIndex = (this.highlightIndex + step + len) % len;
+            },
+
+            selectHighlighted() {
+                const q = this.searchQuery.trim().toLowerCase();
+                if (!q) return;
+
+                // Exact barcode / SKU match takes priority for rapid scanner billing
+                const exact = this.productsList.find(p =>
+                    (p.barcode && p.barcode.toLowerCase() === q) ||
+                    (p.sku && p.sku.toLowerCase() === q)
+                );
+                if (exact) {
+                    this.addProduct(exact);
+                    return;
+                }
+
+                const matches = this.filteredProducts;
+                if (matches.length > 0) {
+                    const target = matches[this.highlightIndex] || matches[0];
+                    this.addProduct(target);
+                }
+            },
+
+            isLineTaxInclusive(item) {
+                if (this.activeBill.billing_mode === 'wholesale') return false;
+                return Boolean(item.is_tax_inclusive);
+            },
+
+            calcLine(item) {
+                const qty = Math.max(0, Number(item.quantity) || 0);
+                const rate = Math.max(0, Number(item.unit_price) || 0);
+                const gstRate = Math.max(0, Number(item.gst_rate) || 0);
+                const isInclusive = this.isLineTaxInclusive(item);
+                const gross = this.round2(qty * rate);
+
+                let taxable = 0, totalTax = 0;
+                if (isInclusive && gstRate > 0) {
+                    taxable = this.round2(gross / (1 + (gstRate / 100)));
+                    totalTax = this.round2(gross - taxable);
+                } else {
+                    taxable = gross;
+                    totalTax = this.round2(taxable * (gstRate / 100));
+                }
+
+                let cgst = 0, sgst = 0, igst = 0;
+                if (this.isIntraState) {
+                    cgst = this.round2(totalTax / 2);
+                    sgst = this.round2(totalTax - cgst);
+                } else {
+                    igst = totalTax;
+                }
+
+                return {
+                    taxable, cgst, sgst, igst, gstRate,
+                    lineTotal: this.round2(taxable + cgst + sgst + igst),
+                };
+            },
+
+            get totals() {
+                let taxableTotal = 0, cgstTotal = 0, sgstTotal = 0, igstTotal = 0, maxGstRate = 0;
+
+                for (const item of this.activeBill.items) {
+                    const l = this.calcLine(item);
+                    taxableTotal += l.taxable;
+                    cgstTotal += l.cgst;
+                    sgstTotal += l.sgst;
+                    igstTotal += l.igst;
+                    if (l.gstRate > maxGstRate) maxGstRate = l.gstRate;
+                }
+
+                const freight = Math.max(0, Number(this.activeBill.freight_loading_charges) || 0);
+                if (freight > 0 && this.activeBill.apply_freight_gst && maxGstRate > 0) {
+                    const freightTax = this.round2(freight * (maxGstRate / 100));
+                    if (this.isIntraState) {
+                        const fCgst = this.round2(freightTax / 2);
+                        const fSgst = this.round2(freightTax - fCgst);
+                        cgstTotal += fCgst;
+                        sgstTotal += fSgst;
+                    } else {
+                        igstTotal += freightTax;
                     }
                 }
-            } catch (e) {}
 
-            // Auto-clamp paid_amount when cart grandTotal decreases
-            this.$watch('totals.grandTotal', (newTotal) => {
-                if (Number(this.activeBill.paid_amount) > newTotal) {
-                    this.activeBill.paid_amount = newTotal;
-                    this.persist();
+                taxableTotal = this.round2(taxableTotal + freight);
+                cgstTotal = this.round2(cgstTotal);
+                sgstTotal = this.round2(sgstTotal);
+                igstTotal = this.round2(igstTotal);
+
+                const rawGrandTotal = this.round2(taxableTotal + cgstTotal + sgstTotal + igstTotal);
+                const grandTotal = Math.round(rawGrandTotal);
+                const roundOff = this.round2(grandTotal - rawGrandTotal);
+
+                return { taxableTotal, cgstTotal, sgstTotal, igstTotal, freight, roundOff, grandTotal };
+            },
+
+            get balanceDue() {
+                const paid = Math.max(0, Number(this.activeBill.paid_amount) || 0);
+                return Math.max(0, this.round2(this.totals.grandTotal - paid));
+            },
+
+            get requiresEwayBill() {
+                if (this.activeBill.doc_type !== 'tax_invoice') return false;
+                const limit = this.isIntraState ? ewayIntraLimit : ewayInterLimit;
+                return this.totals.grandTotal > limit;
+            },
+
+            round2(n) {
+                return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+            },
+
+            clampPaidAmount() {
+                let val = Number(this.activeBill.paid_amount);
+                if (isNaN(val) || val < 0) {
+                    this.activeBill.paid_amount = 0;
+                } else if (val > this.totals.grandTotal) {
+                    this.activeBill.paid_amount = this.totals.grandTotal;
                 }
-            });
+                this.persist();
+            },
 
-            this.$nextTick(() => this.focusSearch());
-        },
+            onGstinInput() {
+                const g = (this.activeBill.customer_gstin || '').toUpperCase().trim();
+                this.activeBill.customer_gstin = g;
+                if (g.length >= 2 && /^[0-9]{2}/.test(g)) {
+                    this.activeBill.place_of_supply_code = g.substring(0, 2);
+                }
+                this.persist();
+            },
 
-        persist() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify({
-                    bills: this.bills,
-                    activeBillIndex: this.activeBillIndex,
-                }));
-            } catch (e) {}
-        },
+            switchBill(idx) {
+                this.activeBillIndex = idx;
+                this.errorMsg = '';
+                this.persist();
+                this.focusSearch();
+            },
 
-        get activeBill() {
-            return this.bills[this.activeBillIndex] || this.bills[0];
-        },
+            addHoldBill() {
+                if (this.bills.length >= 3) return;
+                if (this.activeBill.items.length === 0 && !this.activeBill.customer_id) {
+                    this.errorMsg = 'Add at least one item or select a customer before holding this bill.';
+                    return;
+                }
+                this.errorMsg = '';
+                this.bills.push(makeEmptyBill(this.bills.length + 1));
+                this.activeBillIndex = this.bills.length - 1;
+                this.persist();
+                this.focusSearch();
+            },
 
-        get isIntraState() {
-            return (this.activeBill.place_of_supply_code || this.homeState) === this.homeState;
-        },
+            closeBill(idx) {
+                if (this.bills.length <= 1) return;
+                this.bills.splice(idx, 1);
+                this.bills.forEach((b, i) => b.label = `Bill ${i + 1}`);
+                this.activeBillIndex = Math.max(0, Math.min(this.activeBillIndex, this.bills.length - 1));
+                this.persist();
+            },
 
-        get filteredProducts() {
-            const q = this.searchQuery.trim().toLowerCase();
-            if (!q) return [];
-            return this.productsList.filter(p =>
-                (p.name && p.name.toLowerCase().includes(q)) ||
-                (p.sku && p.sku.toLowerCase().includes(q)) ||
-                (p.barcode && p.barcode.toLowerCase().includes(q)) ||
-                (p.hsn_code && p.hsn_code.toLowerCase().includes(q))
-            ).slice(0, 20);
-        },
+            setBillingMode(mode) {
+                this.activeBill.billing_mode = mode;
+                for (const item of this.activeBill.items) {
+                    const factor = item.unit_used === item.secondary_unit ? (Number(item.conversion_factor) || 1) : 1;
+                    const baseRate = mode === 'wholesale' ? Number(item.wholesale_price) : Number(item.retail_price);
+                    item.unit_price = this.round2(baseRate * factor);
+                }
+                this.clampPaidAmount();
+            },
 
-        focusSearch() {
-            this.$nextTick(() => {
-                if (this.$refs.searchInput) this.$refs.searchInput.focus();
-            });
-        },
-
-        moveHighlight(step) {
-            const len = this.filteredProducts.length;
-            if (len === 0) return;
-            this.dropdownOpen = true;
-            this.highlightIndex = (this.highlightIndex + step + len) % len;
-        },
-
-        selectHighlighted() {
-            const q = this.searchQuery.trim().toLowerCase();
-            if (!q) return;
-
-            // Exact barcode / SKU match takes priority for rapid scanner billing
-            const exact = this.productsList.find(p =>
-                (p.barcode && p.barcode.toLowerCase() === q) ||
-                (p.sku && p.sku.toLowerCase() === q)
-            );
-            if (exact) {
-                this.addProduct(exact);
-                return;
-            }
-
-            const matches = this.filteredProducts;
-            if (matches.length > 0) {
-                const target = matches[this.highlightIndex] || matches[0];
-                this.addProduct(target);
-            }
-        },
-
-        isLineTaxInclusive(item) {
-            if (this.activeBill.billing_mode === 'wholesale') return false;
-            return Boolean(item.is_tax_inclusive);
-        },
-
-        calcLine(item) {
-            const qty = Math.max(0, Number(item.quantity) || 0);
-            const rate = Math.max(0, Number(item.unit_price) || 0);
-            const gstRate = Math.max(0, Number(item.gst_rate) || 0);
-            const isInclusive = this.isLineTaxInclusive(item);
-            const gross = this.round2(qty * rate);
-
-            let taxable = 0, totalTax = 0;
-            if (isInclusive && gstRate > 0) {
-                taxable = this.round2(gross / (1 + (gstRate / 100)));
-                totalTax = this.round2(gross - taxable);
-            } else {
-                taxable = gross;
-                totalTax = this.round2(taxable * (gstRate / 100));
-            }
-
-            let cgst = 0, sgst = 0, igst = 0;
-            if (this.isIntraState) {
-                cgst = this.round2(totalTax / 2);
-                sgst = this.round2(totalTax - cgst);
-            } else {
-                igst = totalTax;
-            }
-
-            return {
-                taxable, cgst, sgst, igst, gstRate,
-                lineTotal: this.round2(taxable + cgst + sgst + igst),
-            };
-        },
-
-        get totals() {
-            let taxableTotal = 0, cgstTotal = 0, sgstTotal = 0, igstTotal = 0, maxGstRate = 0;
-
-            for (const item of this.activeBill.items) {
-                const l = this.calcLine(item);
-                taxableTotal += l.taxable;
-                cgstTotal += l.cgst;
-                sgstTotal += l.sgst;
-                igstTotal += l.igst;
-                if (l.gstRate > maxGstRate) maxGstRate = l.gstRate;
-            }
-
-            const freight = Math.max(0, Number(this.activeBill.freight_loading_charges) || 0);
-            if (freight > 0 && this.activeBill.apply_freight_gst && maxGstRate > 0) {
-                const freightTax = this.round2(freight * (maxGstRate / 100));
-                if (this.isIntraState) {
-                    const fCgst = this.round2(freightTax / 2);
-                    const fSgst = this.round2(freightTax - fCgst);
-                    cgstTotal += fCgst;
-                    sgstTotal += fSgst;
+            onCustomerChange() {
+                const c = this.customersMap[this.activeBill.customer_id];
+                if (c) {
+                    this.activeBill.customer_name = c.name;
+                    this.activeBill.customer_gstin = c.gstin || '';
+                    this.activeBill.place_of_supply_code = c.state_code || this.homeState;
                 } else {
-                    igstTotal += freightTax;
+                    this.activeBill.customer_name = 'Walk-in Customer';
+                    this.activeBill.customer_gstin = '';
+                    this.activeBill.place_of_supply_code = this.homeState;
                 }
-            }
+                this.persist();
+            },
 
-            taxableTotal = this.round2(taxableTotal + freight);
-            cgstTotal = this.round2(cgstTotal);
-            sgstTotal = this.round2(sgstTotal);
-            igstTotal = this.round2(igstTotal);
+            openCustomerModal() {
+                this.customerModalError = '';
+                this.newCustomer = { name: '', phone: '', gstin: '', address: '' };
+                this.customerModalOpen = true;
+                this.$nextTick(() => {
+                    if (this.$refs.quickCustomerName) this.$refs.quickCustomerName.focus();
+                });
+            },
 
-            const rawGrandTotal = this.round2(taxableTotal + cgstTotal + sgstTotal + igstTotal);
-            const grandTotal = Math.round(rawGrandTotal);
-            const roundOff = this.round2(grandTotal - rawGrandTotal);
+            async saveQuickCustomer() {
+                this.customerModalError = '';
+                if (!this.newCustomer.name.trim()) {
+                    this.customerModalError = 'Customer name is required.';
+                    return;
+                }
 
-            return { taxableTotal, cgstTotal, sgstTotal, igstTotal, freight, roundOff, grandTotal };
-        },
+                this.savingCustomer = true;
+                try {
+                    const res = await fetch('{{ route('customers.quickStore') }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                        },
+                        body: JSON.stringify({
+                            name: this.newCustomer.name.trim(),
+                            phone: this.newCustomer.phone.trim() || null,
+                            gstin: this.newCustomer.gstin.trim().toUpperCase() || null,
+                            address: this.newCustomer.address.trim() || null,
+                        }),
+                    });
 
-        get balanceDue() {
-            const paid = Math.max(0, Number(this.activeBill.paid_amount) || 0);
-            return Math.max(0, this.round2(this.totals.grandTotal - paid));
-        },
+                    const data = await res.json();
+                    if (!res.ok) {
+                        this.customerModalError = data.message || 'Could not save customer.';
+                        return;
+                    }
 
-        get requiresEwayBill() {
-            if (this.activeBill.doc_type !== 'tax_invoice') return false;
-            const limit = this.isIntraState ? ewayIntraLimit : ewayInterLimit;
-            return this.totals.grandTotal > limit;
-        },
+                    const c = data.customer;
+                    this.customersList.push(c);
+                    this.customersMap[c.id] = c;
 
-        round2(n) {
-            return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
-        },
+                    this.activeBill.customer_id = String(c.id);
+                    this.onCustomerChange();
+                    this.customerModalOpen = false;
+                } catch (e) {
+                    this.customerModalError = 'Network error while saving customer.';
+                } finally {
+                    this.savingCustomer = false;
+                }
+            },
 
-        clampPaidAmount() {
-            let val = Number(this.activeBill.paid_amount);
-            if (isNaN(val) || val < 0) {
-                this.activeBill.paid_amount = 0;
-            } else if (val > this.totals.grandTotal) {
-                this.activeBill.paid_amount = this.totals.grandTotal;
-            }
-            this.persist();
-        },
+            addProduct(prod) {
+                let rowIdx = this.activeBill.items.findIndex(
+                    i => i.product_id === prod.id && i.unit_used === prod.base_unit
+                );
 
-        onGstinInput() {
-            const g = (this.activeBill.customer_gstin || '').toUpperCase().trim();
-            this.activeBill.customer_gstin = g;
-            if (g.length >= 2 && /^[0-9]{2}/.test(g)) {
-                this.activeBill.place_of_supply_code = g.substring(0, 2);
-            }
-            this.persist();
-        },
+                if (rowIdx !== -1) {
+                    this.activeBill.items[rowIdx].quantity = this.round2(Number(this.activeBill.items[rowIdx].quantity) + 1);
+                } else {
+                    const baseRate = this.activeBill.billing_mode === 'wholesale'
+                        ? Number(prod.wholesale_price)
+                        : Number(prod.retail_price);
 
-        switchBill(idx) {
-            this.activeBillIndex = idx;
-            this.errorMsg = '';
-            this.persist();
-            this.focusSearch();
-        },
+                    this.activeBill.items.push({
+                        uid: Date.now() + Math.random(),
+                        product_id: prod.id,
+                        name: prod.name,
+                        hsn_code: prod.hsn_code,
+                        gst_rate: Number(prod.gst_rate),
+                        is_tax_inclusive: Boolean(prod.is_tax_inclusive),
+                        base_unit: prod.base_unit,
+                        secondary_unit: prod.secondary_unit || '',
+                        conversion_factor: Number(prod.conversion_factor || 1),
+                        current_stock: Number(prod.current_stock),
+                        retail_price: Number(prod.retail_price),
+                        wholesale_price: Number(prod.wholesale_price),
+                        unit_used: prod.base_unit,
+                        quantity: 1,
+                        unit_price: baseRate,
+                    });
+                    rowIdx = this.activeBill.items.length - 1;
+                }
 
-        addHoldBill() {
-            if (this.bills.length >= 3) return;
-            if (this.activeBill.items.length === 0 && !this.activeBill.customer_id) {
-                this.errorMsg = 'Add at least one item or select a customer before holding this bill.';
-                return;
-            }
-            this.errorMsg = '';
-            this.bills.push(makeEmptyBill(this.bills.length + 1));
-            this.activeBillIndex = this.bills.length - 1;
-            this.persist();
-            this.focusSearch();
-        },
+                this.searchQuery = '';
+                this.dropdownOpen = false;
+                this.highlightIndex = 0;
+                this.persist();
 
-        closeBill(idx) {
-            if (this.bills.length <= 1) return;
-            this.bills.splice(idx, 1);
-            this.bills.forEach((b, i) => b.label = `Bill ${i + 1}`);
-            this.activeBillIndex = Math.max(0, Math.min(this.activeBillIndex, this.bills.length - 1));
-            this.persist();
-        },
+                this.$nextTick(() => {
+                    const qtyEl = document.getElementById('qty-input-' + rowIdx);
+                    if (qtyEl) {
+                        qtyEl.focus();
+                        qtyEl.select();
+                    }
+                });
+            },
 
-        setBillingMode(mode) {
-            this.activeBill.billing_mode = mode;
-            for (const item of this.activeBill.items) {
+            onUnitChange(item) {
                 const factor = item.unit_used === item.secondary_unit ? (Number(item.conversion_factor) || 1) : 1;
-                const baseRate = mode === 'wholesale' ? Number(item.wholesale_price) : Number(item.retail_price);
-                item.unit_price = this.round2(baseRate * factor);
-            }
-            this.clampPaidAmount();
-        },
-
-        onCustomerChange() {
-            const c = this.customersMap[this.activeBill.customer_id];
-            if (c) {
-                this.activeBill.customer_name = c.name;
-                this.activeBill.customer_gstin = c.gstin || '';
-                this.activeBill.place_of_supply_code = c.state_code || this.homeState;
-            } else {
-                this.activeBill.customer_name = 'Walk-in Customer';
-                this.activeBill.customer_gstin = '';
-                this.activeBill.place_of_supply_code = this.homeState;
-            }
-            this.persist();
-        },
-
-        openCustomerModal() {
-            this.customerModalError = '';
-            this.newCustomer = { name: '', phone: '', gstin: '', address: '' };
-            this.customerModalOpen = true;
-            this.$nextTick(() => {
-                if (this.$refs.quickCustomerName) this.$refs.quickCustomerName.focus();
-            });
-        },
-
-        async saveQuickCustomer() {
-            this.customerModalError = '';
-            if (!this.newCustomer.name.trim()) {
-                this.customerModalError = 'Customer name is required.';
-                return;
-            }
-
-            this.savingCustomer = true;
-            try {
-                const res = await fetch('{{ route('customers.quickStore') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                    },
-                    body: JSON.stringify({
-                        name: this.newCustomer.name.trim(),
-                        phone: this.newCustomer.phone.trim() || null,
-                        gstin: this.newCustomer.gstin.trim().toUpperCase() || null,
-                        address: this.newCustomer.address.trim() || null,
-                    }),
-                });
-
-                const data = await res.json();
-                if (!res.ok) {
-                    this.customerModalError = data.message || 'Could not save customer.';
-                    return;
-                }
-
-                const c = data.customer;
-                this.customersList.push(c);
-                this.customersMap[c.id] = c;
-
-                this.activeBill.customer_id = String(c.id);
-                this.onCustomerChange();
-                this.customerModalOpen = false;
-            } catch (e) {
-                this.customerModalError = 'Network error while saving customer.';
-            } finally {
-                this.savingCustomer = false;
-            }
-        },
-
-        addProduct(prod) {
-            let rowIdx = this.activeBill.items.findIndex(
-                i => i.product_id === prod.id && i.unit_used === prod.base_unit
-            );
-
-            if (rowIdx !== -1) {
-                this.activeBill.items[rowIdx].quantity = this.round2(Number(this.activeBill.items[rowIdx].quantity) + 1);
-            } else {
                 const baseRate = this.activeBill.billing_mode === 'wholesale'
-                    ? Number(prod.wholesale_price)
-                    : Number(prod.retail_price);
+                    ? Number(item.wholesale_price)
+                    : Number(item.retail_price);
+                item.unit_price = this.round2(baseRate * factor);
+                this.clampPaidAmount();
+            },
 
-                this.activeBill.items.push({
-                    uid: Date.now() + Math.random(),
-                    product_id: prod.id,
-                    name: prod.name,
-                    hsn_code: prod.hsn_code,
-                    gst_rate: Number(prod.gst_rate),
-                    is_tax_inclusive: Boolean(prod.is_tax_inclusive),
-                    base_unit: prod.base_unit,
-                    secondary_unit: prod.secondary_unit || '',
-                    conversion_factor: Number(prod.conversion_factor || 1),
-                    current_stock: Number(prod.current_stock),
-                    retail_price: Number(prod.retail_price),
-                    wholesale_price: Number(prod.wholesale_price),
-                    unit_used: prod.base_unit,
-                    quantity: 1,
-                    unit_price: baseRate,
-                });
-                rowIdx = this.activeBill.items.length - 1;
-            }
+            removeItem(idx) {
+                this.activeBill.items.splice(idx, 1);
+                this.clampPaidAmount();
+            },
 
-            this.searchQuery = '';
-            this.dropdownOpen = false;
-            this.highlightIndex = 0;
-            this.persist();
+            fillFullPaid() {
+                this.activeBill.paid_amount = this.totals.grandTotal;
+                this.persist();
+            },
 
-            this.$nextTick(() => {
-                const qtyEl = document.getElementById('qty-input-' + rowIdx);
-                if (qtyEl) {
-                    qtyEl.focus();
-                    qtyEl.select();
-                }
-            });
-        },
-
-        onUnitChange(item) {
-            const factor = item.unit_used === item.secondary_unit ? (Number(item.conversion_factor) || 1) : 1;
-            const baseRate = this.activeBill.billing_mode === 'wholesale'
-                ? Number(item.wholesale_price)
-                : Number(item.retail_price);
-            item.unit_price = this.round2(baseRate * factor);
-            this.clampPaidAmount();
-        },
-
-        removeItem(idx) {
-            this.activeBill.items.splice(idx, 1);
-            this.clampPaidAmount();
-        },
-
-        fillFullPaid() {
-            this.activeBill.paid_amount = this.totals.grandTotal;
-            this.persist();
-        },
-
-        async submitBill() {
-            this.errorMsg = '';
-            if (this.activeBill.items.length === 0) {
-                this.errorMsg = 'Add at least one item before saving.';
-                return;
-            }
-
-            if (this.activeBill.customer_id === '' && this.balanceDue > 0) {
-                this.errorMsg = "Walk-in customers cannot have a pending credit balance. Click 'Full Paid' or select/add a Customer for Khata credit.";
-                return;
-            }
-
-            this.clampPaidAmount();
-            this.submitting = true;
-
-            try {
-                const payload = {
-                    doc_type: this.activeBill.doc_type,
-                    billing_mode: this.activeBill.billing_mode,
-                    customer_id: this.activeBill.customer_id || null,
-                    customer_name: this.activeBill.customer_name || 'Walk-in Customer',
-                    customer_gstin: this.activeBill.customer_gstin || null,
-                    place_of_supply_code: this.activeBill.place_of_supply_code || this.homeState,
-                    invoice_date: this.activeBill.invoice_date,
-                    freight_loading_charges: Number(this.activeBill.freight_loading_charges) || 0,
-                    apply_freight_gst: Boolean(this.activeBill.apply_freight_gst),
-                    paid_amount: Number(this.activeBill.paid_amount) || 0,
-                    payment_mode: this.activeBill.payment_mode,
-                    vehicle_no: this.activeBill.vehicle_no || null,
-                    transporter_name: this.activeBill.transporter_name || null,
-                    transporter_id: this.activeBill.transporter_id || null,
-                    distance_km: this.activeBill.distance_km ? Number(this.activeBill.distance_km) : null,
-                    items: this.activeBill.items.map(i => ({
-                        product_id: i.product_id,
-                        unit_used: i.unit_used,
-                        quantity: Number(i.quantity),
-                        unit_price: Number(i.unit_price),
-                        is_tax_inclusive: this.isLineTaxInclusive(i),
-                    })),
-                };
-
-                const res = await fetch('{{ route('pos.store') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                    },
-                    body: JSON.stringify(payload),
-                });
-
-                const data = await res.json();
-                if (!res.ok) {
-                    this.errorMsg = data.message || 'Failed to save bill. Please check the entered values.';
+            async submitBill() {
+                this.errorMsg = '';
+                if (this.activeBill.items.length === 0) {
+                    this.errorMsg = 'Add at least one item before saving.';
                     return;
                 }
 
-                if (this.bills.length > 1) {
-                    this.closeBill(this.activeBillIndex);
-                } else {
-                    this.bills = [makeEmptyBill(1)];
-                    this.activeBillIndex = 0;
-                    this.persist();
+                if (this.hasBlockingStockError) {
+                    this.errorMsg = 'Insufficient stock for one or more items. Reduce the quantity or enable Allow Negative Stock in Settings.';
+                    return;
                 }
 
-                if (data.print_url) {
-                    window.open(data.print_url, '_blank');
+                if (this.activeBill.customer_id === '' && this.balanceDue > 0) {
+                    this.errorMsg = "Walk-in customers cannot have a pending credit balance. Click 'Full Paid' or select/add a Customer for Khata credit.";
+                    return;
                 }
-            } catch (err) {
-                this.errorMsg = 'Network error while saving bill. Please try again.';
-            } finally {
-                this.submitting = false;
+
+                this.clampPaidAmount();
+                this.submitting = true;
+
+                try {
+                    const payload = {
+                        doc_type: this.activeBill.doc_type,
+                        billing_mode: this.activeBill.billing_mode,
+                        customer_id: this.activeBill.customer_id || null,
+                        customer_name: this.activeBill.customer_name || 'Walk-in Customer',
+                        customer_gstin: this.activeBill.customer_gstin || null,
+                        place_of_supply_code: this.activeBill.place_of_supply_code || this.homeState,
+                        invoice_date: this.activeBill.invoice_date,
+                        freight_loading_charges: Number(this.activeBill.freight_loading_charges) || 0,
+                        apply_freight_gst: Boolean(this.activeBill.apply_freight_gst),
+                        paid_amount: Number(this.activeBill.paid_amount) || 0,
+                        payment_mode: this.activeBill.payment_mode,
+                        vehicle_no: this.activeBill.vehicle_no || null,
+                        transporter_name: this.activeBill.transporter_name || null,
+                        transporter_id: this.activeBill.transporter_id || null,
+                        distance_km: this.activeBill.distance_km ? Number(this.activeBill.distance_km) : null,
+                        items: this.activeBill.items.map(i => ({
+                            product_id: i.product_id,
+                            unit_used: i.unit_used,
+                            quantity: Number(i.quantity),
+                            unit_price: Number(i.unit_price),
+                            is_tax_inclusive: this.isLineTaxInclusive(i),
+                        })),
+                    };
+
+                    const res = await fetch('{{ route('pos.store') }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                        },
+                        body: JSON.stringify(payload),
+                    });
+
+                    const data = await res.json();
+                    if (!res.ok) {
+                        this.errorMsg = data.message || 'Failed to save bill. Please check the entered values.';
+                        return;
+                    }
+
+                    if (this.bills.length > 1) {
+                        this.closeBill(this.activeBillIndex);
+                    } else {
+                        this.bills = [makeEmptyBill(1)];
+                        this.activeBillIndex = 0;
+                        this.persist();
+                    }
+
+                    if (data.print_url) {
+                        window.open(data.print_url, '_blank');
+                    }
+                } catch (err) {
+                    this.errorMsg = 'Network error while saving bill. Please try again.';
+                } finally {
+                    this.submitting = false;
+                }
             }
         }
     }
-}
 </script>
 @endsection
