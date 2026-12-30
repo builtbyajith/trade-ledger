@@ -6,6 +6,7 @@ use App\Models\CreditNote;
 use App\Models\CreditNoteItem;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
+use App\Models\Product;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -34,16 +35,46 @@ class CreditNoteService
         }
 
         return DB::transaction(function () use ($invoice, $validated, $returnRows) {
+            $lockedInvoice = Invoice::where('id', $invoice->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedInvoice->doc_type !== 'tax_invoice') {
+                throw ValidationException::withMessages([
+                    'invoice' => 'Credit Notes can only be issued against GST Tax Invoices.',
+                ]);
+            }
+
             $returnDate = now()->parse($validated['return_date']);
             $next = $this->seq->nextNumber('credit_note', $returnDate);
 
-            // Lock all requested invoice_items rows for the duration of the transaction
-            $itemIds = $returnRows->pluck('invoice_item_id')->map(fn ($id) => (int) $id)->all();
-            $lockedItems = InvoiceItem::where('invoice_id', $invoice->id)
+            // Lock all requested invoice_items rows ordered by id ASC to prevent deadlocks
+            $itemIds = $returnRows->pluck('invoice_item_id')->map(fn ($id) => (int) $id)->unique()->sort()->values()->all();
+            $lockedItems = InvoiceItem::where('invoice_id', $lockedInvoice->id)
                 ->whereIn('id', $itemIds)
+                ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
+
+            // Pre-lock involved product rows ordered by id ASC to prevent deadlocks
+            $productIds = $lockedItems->pluck('product_id')->unique()->sort()->values()->all();
+            if (! empty($productIds)) {
+                Product::whereIn('id', $productIds)->orderBy('id')->lockForUpdate()->get();
+            }
+
+            // Aggregate return quantities per invoice_item_id to prevent duplicate-row bypass
+            $requestedByItem = [];
+            foreach ($returnRows as $idx => $row) {
+                $invoiceItemId = (int) $row['invoice_item_id'];
+                if (! $lockedItems->has($invoiceItemId)) {
+                    throw ValidationException::withMessages([
+                        "items.{$idx}.invoice_item_id" => 'Selected invoice item does not belong to this invoice.',
+                    ]);
+                }
+                $requestedByItem[$invoiceItemId] = round(
+                    ($requestedByItem[$invoiceItemId] ?? 0.0) + (float) $row['return_qty'],
+                    3
+                );
+            }
 
             $taxableTotal = 0.00;
             $cgstTotal    = 0.00;
@@ -51,29 +82,27 @@ class CreditNoteService
             $igstTotal    = 0.00;
             $linePayloads = [];
 
-            foreach ($returnRows as $idx => $row) {
-                $invoiceItemId = (int) $row['invoice_item_id'];
+            foreach ($requestedByItem as $invoiceItemId => $requestedQty) {
                 $origItem = $lockedItems->get($invoiceItemId);
 
-                if (! $origItem) {
-                    throw ValidationException::withMessages([
-                        "items.{$idx}.invoice_item_id" => 'Selected invoice item does not belong to this invoice.',
-                    ]);
-                }
+                // Prefer exact invoice_item_id matching; fall back to legacy rows without invoice_item_id
+                $alreadyReturnedByItem = (float) CreditNoteItem::query()
+                    ->where('invoice_item_id', $origItem->id)
+                    ->sum('quantity_returned');
 
-                $requestedQty = round((float) $row['return_qty'], 3);
-
-                $alreadyReturned = (float) CreditNoteItem::query()
+                $legacyAlreadyReturned = (float) CreditNoteItem::query()
                     ->join('credit_notes', 'credit_notes.id', '=', 'credit_note_items.credit_note_id')
-                    ->where('credit_notes.original_invoice_id', $invoice->id)
+                    ->where('credit_notes.original_invoice_id', $lockedInvoice->id)
+                    ->whereNull('credit_note_items.invoice_item_id')
                     ->where('credit_note_items.product_id', $origItem->product_id)
                     ->sum('credit_note_items.quantity_returned');
 
+                $alreadyReturned = round($alreadyReturnedByItem + $legacyAlreadyReturned, 3);
                 $remainingQty = max(0.000, round((float) $origItem->quantity - $alreadyReturned, 3));
 
                 if ($requestedQty > $remainingQty) {
                     throw ValidationException::withMessages([
-                        "items.{$idx}.return_qty" => "Cannot return {$requestedQty} {$origItem->unit_used} of {$origItem->product_name}. Only {$remainingQty} {$origItem->unit_used} remaining.",
+                        'items' => "Cannot return {$requestedQty} {$origItem->unit_used} of {$origItem->product_name}. Only {$remainingQty} {$origItem->unit_used} remaining.",
                     ]);
                 }
 
@@ -95,11 +124,9 @@ class CreditNoteService
                 $igstTotal    += $igst;
 
                 $linePayloads[] = [
+                    'invoice_item_id'   => $origItem->id,
                     'product_id'        => $origItem->product_id,
-                    'product_name'      => $origItem->product_name,
-                    'hsn_code'          => $origItem->hsn_code,
                     'unit_used'         => $origItem->unit_used,
-                    'conversion_factor' => $origItem->conversion_factor,
                     'quantity_returned' => $requestedQty,
                     'base_qty_restored' => $baseQtyRestored,
                     'unit_price'        => $origItem->unit_price,
@@ -120,8 +147,8 @@ class CreditNoteService
                 'fy_year'             => $next['fy_year'],
                 'credit_note_no'      => $next['document_no'],
                 'return_date'         => $returnDate->toDateString(),
-                'original_invoice_id' => $invoice->id,
-                'customer_id'         => $invoice->customer_id,
+                'original_invoice_id' => $lockedInvoice->id,
+                'customer_id'         => $lockedInvoice->customer_id,
                 'reason'              => $validated['reason'] ?? null,
                 'taxable_total'       => round($taxableTotal, 2),
                 'cgst_total'          => round($cgstTotal, 2),
@@ -134,15 +161,31 @@ class CreditNoteService
 
             foreach ($linePayloads as $item) {
                 $cn->items()->create($item);
+            }
 
+            // Restore stock in sorted product_id ASC order to prevent deadlocks
+            $sortedLines = collect($linePayloads)->sortBy('product_id')->values();
+            foreach ($sortedLines as $item) {
                 $this->stock->record(
                     $item['product_id'],
                     'sale_return',
                     $item['base_qty_restored'],
                     CreditNote::class,
                     $cn->id,
-                    "Credit Note: {$cn->credit_note_no} (Ref {$invoice->invoice_no})"
+                    "Credit Note: {$cn->credit_note_no} (Ref {$lockedInvoice->invoice_no})"
                 );
+            }
+
+            // Adjust original invoice balance_due if it still has pending balance
+            $currentDue = round((float) $lockedInvoice->balance_due, 2);
+            if ($currentDue > 0) {
+                $newDue = max(0.00, round($currentDue - $grandTotal, 2));
+                $paid = round((float) $lockedInvoice->paid_amount, 2);
+                $status = $newDue <= 0.00 ? 'paid' : ($paid > 0.00 ? 'partial' : 'unpaid');
+                $lockedInvoice->update([
+                    'balance_due' => $newDue,
+                    'payment_status' => $status,
+                ]);
             }
 
             return $cn;

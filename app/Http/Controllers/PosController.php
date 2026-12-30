@@ -16,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PosController extends Controller
 {
@@ -82,24 +83,55 @@ class PosController extends Controller
 
         $settings = ShopSetting::firstOrFail();
         $invoiceDate = ! empty($validated['invoice_date']) ? now()->parse($validated['invoice_date']) : now();
-        $customerGstin = ! empty($validated['customer_gstin']) ? strtoupper(trim($validated['customer_gstin'])) : null;
+        $customer = ! empty($validated['customer_id']) ? Customer::find($validated['customer_id']) : null;
+        $customerGstin = ! empty($validated['customer_gstin'])
+            ? strtoupper(trim($validated['customer_gstin']))
+            : ($customer?->gstin ? strtoupper(trim($customer->gstin)) : null);
         $isB2b = $gst->isValidGstin($customerGstin);
 
         $fallbackPos = ! empty($validated['place_of_supply_code'])
             ? $validated['place_of_supply_code']
-            : $settings->state_code;
+            : ($customer?->state_code ?: $settings->state_code);
         $posCode = $gst->extractStateCode($customerGstin, $fallbackPos);
 
         $freight = (float) ($validated['freight_loading_charges'] ?? 0);
         $applyFreightGst = (bool) ($validated['apply_freight_gst'] ?? true);
 
-        $invoice = DB::transaction(function () use ($validated, $settings, $invoiceDate, $customerGstin, $isB2b, $posCode, $freight, $applyFreightGst, $seq, $gst, $eway, $stock) {
+        $invoice = DB::transaction(function () use ($validated, $settings, $invoiceDate, $customer, $customerGstin, $isB2b, $posCode, $freight, $applyFreightGst, $seq, $gst, $eway, $stock) {
             $next = $seq->nextNumber($validated['doc_type'], $invoiceDate);
+
+            // Pre-lock all unique product rows ordered by id ASC to prevent deadlocks
+            $productIds = collect($validated['items'])
+                ->pluck('product_id')
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+
+            $lockedProducts = Product::whereIn('id', $productIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
 
             // Authoritative server-side pricing & conversion factor lookup
             $lineItemsInput = [];
-            foreach ($validated['items'] as $row) {
-                $product = Product::findOrFail($row['product_id']);
+            foreach ($validated['items'] as $idx => $row) {
+                $product = $lockedProducts->get((int) $row['product_id']);
+                if (! $product) {
+                    throw ValidationException::withMessages([
+                        "items.{$idx}.product_id" => 'Selected product was not found.',
+                    ]);
+                }
+
+                $validUnits = array_filter([$product->base_unit, $product->secondary_unit]);
+                if (! in_array($row['unit_used'], $validUnits, true)) {
+                    throw ValidationException::withMessages([
+                        "items.{$idx}.unit_used" => "Invalid unit '{$row['unit_used']}' for {$product->name}.",
+                    ]);
+                }
+
                 $isSecondary = $product->secondary_unit && $row['unit_used'] === $product->secondary_unit;
                 $factor = $isSecondary ? (float) $product->conversion_factor : 1.000;
 
@@ -131,30 +163,25 @@ class PosController extends Controller
                 ];
             }
 
-            // Only pass freight to GstEngineService if GST applies on freight
             $calc = $gst->calculateInvoiceTotals(
                 $lineItemsInput,
                 $settings->state_code,
                 $posCode,
-                $applyFreightGst ? $freight : 0.0
+                $freight,
+                $applyFreightGst
             );
-
-            // If freight GST toggle is OFF, add freight as untaxed and re-round grand total
-            if (! $applyFreightGst && $freight > 0) {
-                $rawGrand = round(
-                    $calc['taxable_total'] + $calc['cgst_total'] + $calc['sgst_total'] + $calc['igst_total'] + $freight,
-                    2
-                );
-                $calc['freight_loading_charges'] = round($freight, 2);
-                $calc['freight_gst_rate'] = 0.00;
-                $calc['freight_tax'] = 0.00;
-                $calc['grand_total'] = round($rawGrand, 0);
-                $calc['round_off'] = round($calc['grand_total'] - $rawGrand, 2);
-            }
 
             $grandTotal = (float) $calc['grand_total'];
             $paidAmount = min($grandTotal, max(0.00, round((float) ($validated['paid_amount'] ?? 0), 2)));
             $balanceDue = max(0.00, round($grandTotal - $paidAmount, 2));
+
+            // Walk-in customer credit guardrail: no unpaid balance allowed without a registered customer
+            if ($validated['doc_type'] === 'tax_invoice' && empty($validated['customer_id']) && $balanceDue > 0.00) {
+                throw ValidationException::withMessages([
+                    'paid_amount' => 'Walk-in customers cannot have a pending credit balance. Pay in full or select a Customer.',
+                ]);
+            }
+
             $paymentStatus = $balanceDue <= 0.00 ? 'paid' : ($paidAmount > 0.00 ? 'partial' : 'unpaid');
 
             $requiresEway = $validated['doc_type'] === 'tax_invoice'
@@ -166,8 +193,8 @@ class PosController extends Controller
                 'billing_mode' => $validated['billing_mode'],
                 'invoice_no' => $next['document_no'],
                 'invoice_date' => $invoiceDate->toDateString(),
-                'customer_id' => $validated['customer_id'] ?? null,
-                'customer_name' => $validated['customer_name'] ?: 'Walk-in Customer',
+                'customer_id' => $customer?->id,
+                'customer_name' => ! empty($validated['customer_name']) ? $validated['customer_name'] : ($customer?->name ?? 'Walk-in Customer'),
                 'customer_gstin' => $customerGstin,
                 'place_of_supply_code' => $posCode,
                 'is_b2b' => $isB2b,
@@ -209,8 +236,11 @@ class PosController extends Controller
                     'line_total' => $item['line_total'],
                     'cost_price_snapshot' => $item['cost_price_snapshot'],
                 ]);
+            }
 
-                // Transactional immutable stock deduction (base_unit)
+            // Transactional immutable stock deduction in product_id ASC order to prevent deadlocks
+            $sortedItems = collect($calc['items'])->sortBy('product_id')->values();
+            foreach ($sortedItems as $item) {
                 $stock->record(
                     $item['product_id'],
                     'sale',

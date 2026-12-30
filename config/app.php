@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'name' => env('APP_NAME', 'Laravel'),
+    'name' => env('APP_NAME', 'HardLedger'),
 
     /*
     |--------------------------------------------------------------------------
@@ -40,6 +40,10 @@ return [
     */
 
     'debug' => (bool) env('APP_DEBUG', false),
+
+    'demo_mode' => (bool) env('DEMO_MODE', true),
+
+    'demo_admin_key' => env('DEMO_ADMIN_KEY', 'hardledger2026'),
 
     /*
     |--------------------------------------------------------------------------

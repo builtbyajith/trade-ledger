@@ -24,7 +24,8 @@ class GstEngineService
         array $items,
         string $homeStateCode,
         string $placeOfSupplyCode,
-        float $freightCharges = 0.0
+        float $freightCharges = 0.0,
+        bool $applyFreightGst = true
     ): array {
         $isIntraState = ($placeOfSupplyCode === $homeStateCode);
         $maxGstRate = 0.0;
@@ -78,9 +79,12 @@ class GstEngineService
             ]);
         }
 
-        // Composite supply rule: Freight taxed at highest item GST rate
+        // Composite supply rule: Freight taxed at highest item GST rate when enabled
+        $freightCharges = max(0.0, round($freightCharges, 2));
+        $freightGstRate = 0.00;
         $freightTax = 0.00;
-        if ($freightCharges > 0 && $maxGstRate > 0) {
+        if ($freightCharges > 0 && $applyFreightGst && $maxGstRate > 0) {
+            $freightGstRate = $maxGstRate;
             $freightTax = round($freightCharges * ($maxGstRate / 100), 2);
             if ($isIntraState) {
                 $fCgst = round($freightTax / 2, 2);
@@ -102,8 +106,8 @@ class GstEngineService
             'cgst_total' => round($cgstTotal, 2),
             'sgst_total' => round($sgstTotal, 2),
             'igst_total' => round($igstTotal, 2),
-            'freight_loading_charges' => round($freightCharges, 2),
-            'freight_gst_rate' => $maxGstRate,
+            'freight_loading_charges' => $freightCharges,
+            'freight_gst_rate' => $freightGstRate,
             'freight_tax' => $freightTax,
             'round_off' => $roundOff,
             'grand_total' => $grandTotal,

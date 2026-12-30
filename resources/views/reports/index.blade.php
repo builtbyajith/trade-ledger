@@ -84,15 +84,15 @@
     </div>
 
     <!-- Tabs -->
-    <div class="flex items-center gap-2 border-b border-slate-200">
+    <div class="flex items-center gap-2 border-b border-slate-200 overflow-x-auto">
         <button type="button" @click="tab = 'gstr1'"
             :class="tab === 'gstr1' ? 'border-slate-900 text-slate-900 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'"
-            class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px">
-            GSTR-1 Sales & Credit Notes ({{ $gstr1->count() }})
+            class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap">
+            GSTR-1 Sales &amp; Credit Notes ({{ $gstr1->count() }})
         </button>
         <button type="button" @click="tab = 'gstr2b'"
             :class="tab === 'gstr2b' ? 'border-slate-900 text-slate-900 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-700'"
-            class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px">
+            class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap">
             GSTR-2B Purchase ITC ({{ $gstr2b->count() }})
         </button>
     </div>
@@ -123,7 +123,7 @@
                                 @php
                                     $badge = match($row['doc_type']) {
                                         'B2B' => 'bg-indigo-50 text-indigo-700',
-                                        'CREDIT_NOTE' => 'bg-rose-50 text-rose-700',
+                                        'CDNR', 'CDNUR', 'CREDIT_NOTE' => 'bg-rose-50 text-rose-700',
                                         default => 'bg-slate-100 text-slate-700',
                                     };
                                 @endphp
@@ -172,10 +172,11 @@
             <table class="w-full text-sm">
                 <thead class="bg-slate-50 text-left text-xs text-slate-500 uppercase">
                     <tr>
+                        <th class="px-4 py-3">Type</th>
                         <th class="px-4 py-3">Supplier GSTIN</th>
                         <th class="px-4 py-3">Supplier Name</th>
                         <th class="px-4 py-3">State</th>
-                        <th class="px-4 py-3">Invoice No</th>
+                        <th class="px-4 py-3">Doc No</th>
                         <th class="px-4 py-3">Date</th>
                         <th class="px-4 py-3 text-right">Taxable</th>
                         <th class="px-4 py-3 text-right">CGST ITC</th>
@@ -188,6 +189,11 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse($gstr2b as $row)
                         <tr class="hover:bg-slate-50/70">
+                            <td class="px-4 py-2.5">
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold {{ ($row['doc_type'] ?? 'PURCHASE') === 'DEBIT_NOTE' ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700' }}">
+                                    {{ $row['doc_type'] ?? 'PURCHASE' }}
+                                </span>
+                            </td>
                             <td class="px-4 py-2.5 font-mono text-xs">{{ $row['supplier_gstin'] }}</td>
                             <td class="px-4 py-2.5">{{ $row['supplier_name'] }}</td>
                             <td class="px-4 py-2.5 font-mono text-xs">{{ $row['state_code'] }}</td>
@@ -202,8 +208,8 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="11" class="px-4 py-10 text-center text-slate-400">
-                                No purchase invoices found between {{ $fromDate }} and {{ $toDate }}.
+                            <td colspan="12" class="px-4 py-10 text-center text-slate-400">
+                                No purchase invoices or debit notes found between {{ $fromDate }} and {{ $toDate }}.
                             </td>
                         </tr>
                     @endforelse
@@ -211,7 +217,7 @@
                 @if($gstr2b->isNotEmpty())
                     <tfoot class="bg-slate-50 border-t border-slate-200 font-semibold text-xs font-mono">
                         <tr>
-                            <td colspan="5" class="px-4 py-3 text-right font-sans uppercase text-slate-500">Totals</td>
+                            <td colspan="6" class="px-4 py-3 text-right font-sans uppercase text-slate-500">Totals</td>
                             <td class="px-4 py-3 text-right">{{ number_format($gstr2b->sum('taxable_value'), 2) }}</td>
                             <td class="px-4 py-3 text-right text-emerald-700">{{ number_format($inputCgst, 2) }}</td>
                             <td class="px-4 py-3 text-right text-emerald-700">{{ number_format($inputSgst, 2) }}</td>

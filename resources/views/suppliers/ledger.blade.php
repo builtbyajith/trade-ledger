@@ -62,6 +62,7 @@
 
     <!-- Chronological Statement -->
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
         <table class="w-full text-sm">
             <thead class="bg-slate-50 text-left text-xs text-slate-500 uppercase border-b border-slate-200">
                 <tr>
@@ -97,6 +98,7 @@
                 @endforelse
             </tbody>
         </table>
+        </div>
     </div>
 </div>
 @endsection

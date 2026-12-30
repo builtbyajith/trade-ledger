@@ -19,7 +19,8 @@ class PurchaseReturnController extends Controller
             ->pluck('total_returned', 'purchase_item_id');
 
         foreach ($purchase->items as $item) {
-            $accepted = (float) ($item->accepted_qty > 0 ? $item->accepted_qty : $item->quantity);
+            $hasDamageSplit = (float) ($item->damaged_qty ?? 0) > 0 || (float) ($item->accepted_qty ?? 0) > 0;
+            $accepted = $hasDamageSplit ? (float) $item->accepted_qty : (float) $item->quantity;
             $already  = round((float) ($returnedMap[$item->id] ?? 0), 3);
             $item->already_returned_qty = $already;
             $item->returnable_qty = max(0.000, round($accepted - $already, 3));

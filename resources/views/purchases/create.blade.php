@@ -437,7 +437,7 @@ function purchaseApp(products, settings, suppliers) {
                 return;
             }
             try {
-                const res = await fetch('{{ route('suppliers.store') }}', {
+                const res = await fetch('{{ route('suppliers.quickStore') }}', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',

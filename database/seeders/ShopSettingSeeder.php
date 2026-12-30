@@ -10,7 +10,7 @@ class ShopSettingSeeder extends Seeder
     public function run(): void
     {
         ShopSetting::updateOrCreate(['id' => 1], [
-            'shop_name' => 'Sri Murugan PVC & Hardware',
+            'shop_name' => 'HardLedger Demo Store',
             'gstin' => '33AAAAA0000A1Z5',
             'state_code' => '33',
             'state_name' => 'Tamil Nadu',

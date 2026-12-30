@@ -3,9 +3,9 @@
 @section('title', 'Issue Credit Note / Sales Return')
 
 @section('content')
-<div class="p-6 max-w-5xl mx-auto space-y-5">
+<div class="p-4 sm:p-6 max-w-5xl mx-auto space-y-5">
 
-    <div class="flex items-center justify-between gap-4">
+    <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
             <h1 class="text-2xl font-bold text-slate-900">Issue Credit Note (Sales Return)</h1>
             <p class="text-sm text-slate-500">Select the original Tax Invoice and enter quantities being returned. GST is reversed proportionally and stock is restored.</p>

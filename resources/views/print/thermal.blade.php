@@ -116,7 +116,7 @@
     @foreach($invoice->items as $item)
         <div class="item-name">{{ $item->product_name }}</div>
         <div class="row">
-            <span>{{ number_format($item->quantity, 3) }} {{ $item->unit_used }} x {{ number_format($item->unit_price, 2) }}</span>
+            <span>{{ rtrim(rtrim(number_format((float) $item->quantity, 3, '.', ''), '0'), '.') }} {{ $item->unit_used }} x {{ number_format($item->unit_price, 2) }}</span>
             <span>{{ number_format($item->line_total, 2) }}</span>
         </div>
     @endforeach

@@ -24,7 +24,8 @@
         </div>
     @endif
 
-    <!-- Quick Adjustment Form -->
+    <!-- Quick Adjustment Form (Owner Only) -->
+    @can('is-owner')
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
         <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wide mb-4">Quick Damage / Audit Adjustment</h2>
         <form method="POST" action="{{ route('stock-ledger.adjust') }}" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
@@ -74,6 +75,7 @@
             </div>
         </form>
     </div>
+    @endcan
 
     <!-- Filters -->
     <form method="GET" action="{{ route('stock-ledger.index') }}"
@@ -152,13 +154,23 @@
                                         INV #{{ $m->reference_id }}
                                     </a>
                                 @elseif($m->reference_type === \App\Models\CreditNote::class && $m->reference_id)
-                                    <a href="{{ route('credit-notes.print', $m->reference_id) }}" target="_blank" class="text-rose-600 hover:underline">
-                                        CN #{{ $m->reference_id }}
-                                    </a>
+                                    @can('manage-credit-notes')
+                                        <a href="{{ route('credit-notes.print', $m->reference_id) }}" target="_blank" class="text-rose-600 hover:underline">
+                                            CN #{{ $m->reference_id }}
+                                        </a>
+                                    @else
+                                        <span class="text-slate-600">CN #{{ $m->reference_id }}</span>
+                                    @endcan
                                 @elseif($m->reference_type === \App\Models\Purchase::class && $m->reference_id)
-                                    <a href="{{ route('purchases.show', $m->reference_id) }}" class="text-emerald-700 hover:underline">
-                                        PUR #{{ $m->reference_id }}
-                                    </a>
+                                    @can('manage-purchases')
+                                        <a href="{{ route('purchases.show', $m->reference_id) }}" class="text-emerald-700 hover:underline">
+                                            PUR #{{ $m->reference_id }}
+                                        </a>
+                                    @else
+                                        <span class="text-slate-600">PUR #{{ $m->reference_id }}</span>
+                                    @endcan
+                                @elseif($m->reference_type === \App\Models\PurchaseReturn::class && $m->reference_id)
+                                    <span class="text-amber-700">DN #{{ $m->reference_id }}</span>
                                 @else
                                     <span class="text-slate-400">Manual</span>
                                 @endif

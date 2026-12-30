@@ -81,11 +81,12 @@ class ReportController extends Controller
         return response()->streamDownload(function () use ($rows) {
             $handle = fopen('php://output', 'w');
             fputcsv($handle, [
+                'Doc Type',
                 'Supplier GSTIN',
                 'Supplier Name',
                 'State Code',
-                'Supplier Invoice No',
-                'Invoice Date',
+                'Invoice / DN No',
+                'Date',
                 'Taxable Value',
                 'CGST ITC',
                 'SGST ITC',
@@ -96,6 +97,7 @@ class ReportController extends Controller
 
             foreach ($rows as $row) {
                 fputcsv($handle, [
+                    $row['doc_type'],
                     $row['supplier_gstin'],
                     $row['supplier_name'],
                     $row['state_code'],

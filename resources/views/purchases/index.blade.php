@@ -3,7 +3,7 @@
 @section('title', 'Purchases (GSTR-2B ITC)')
 
 @section('content')
-<div class="p-6 space-y-5">
+<div class="p-4 sm:p-6 space-y-5">
 
     <!-- Header -->
     <div class="flex flex-wrap items-center justify-between gap-4">

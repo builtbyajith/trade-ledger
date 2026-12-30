@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\PurchaseItem;
 use App\Models\PurchaseReturn;
@@ -30,16 +31,41 @@ class PurchaseReturnService
         }
 
         return DB::transaction(function () use ($purchase, $validated, $returnRows) {
+            $lockedPurchase = Purchase::where('id', $purchase->id)->lockForUpdate()->firstOrFail();
+
             $returnDate = now()->parse($validated['return_date']);
             $next = $this->seq->nextNumber('debit_note', $returnDate);
 
-            $itemIds = $returnRows->pluck('purchase_item_id')->map(fn ($id) => (int) $id)->all();
+            // Lock purchase items in id ASC order to prevent deadlocks
+            $itemIds = $returnRows->pluck('purchase_item_id')->map(fn ($id) => (int) $id)->unique()->sort()->values()->all();
             $lockedItems = PurchaseItem::with('product')
-                ->where('purchase_id', $purchase->id)
+                ->where('purchase_id', $lockedPurchase->id)
                 ->whereIn('id', $itemIds)
+                ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
+
+            // Pre-lock product rows in id ASC order to prevent deadlocks
+            $productIds = $lockedItems->pluck('product_id')->unique()->sort()->values()->all();
+            if (! empty($productIds)) {
+                Product::whereIn('id', $productIds)->orderBy('id')->lockForUpdate()->get();
+            }
+
+            // Aggregate quantities per purchase_item_id to prevent duplicate-row bypass
+            $requestedByItem = [];
+            foreach ($returnRows as $idx => $row) {
+                $itemId = (int) $row['purchase_item_id'];
+                if (! $lockedItems->has($itemId)) {
+                    throw ValidationException::withMessages([
+                        "items.{$idx}.purchase_item_id" => 'Selected item does not belong to this purchase.',
+                    ]);
+                }
+                $requestedByItem[$itemId] = round(
+                    ($requestedByItem[$itemId] ?? 0.0) + (float) $row['return_qty'],
+                    3
+                );
+            }
 
             $taxableTotal = 0.00;
             $cgstTotal    = 0.00;
@@ -47,23 +73,18 @@ class PurchaseReturnService
             $igstTotal    = 0.00;
             $linePayloads = [];
 
-            foreach ($returnRows as $idx => $row) {
-                $orig = $lockedItems->get((int) $row['purchase_item_id']);
-                if (! $orig) {
-                    throw ValidationException::withMessages([
-                        "items.{$idx}.purchase_item_id" => 'Selected item does not belong to this purchase.',
-                    ]);
-                }
+            foreach ($requestedByItem as $itemId => $requestedQty) {
+                $orig = $lockedItems->get($itemId);
 
-                $acceptedBasis = (float) ($orig->accepted_qty > 0 ? $orig->accepted_qty : $orig->quantity);
+                $hasDamageSplit = (float) ($orig->damaged_qty ?? 0) > 0 || (float) ($orig->accepted_qty ?? 0) > 0;
+                $acceptedBasis = $hasDamageSplit ? (float) $orig->accepted_qty : (float) $orig->quantity;
                 $alreadyReturned = (float) PurchaseReturnItem::where('purchase_item_id', $orig->id)
                     ->sum('quantity_returned');
                 $remainingQty = max(0.000, round($acceptedBasis - $alreadyReturned, 3));
-                $requestedQty = round((float) $row['return_qty'], 3);
 
                 if ($requestedQty > $remainingQty) {
                     throw ValidationException::withMessages([
-                        "items.{$idx}.return_qty" => "Cannot return {$requestedQty}. Only {$remainingQty} remaining for {$orig->product?->name}.",
+                        'items' => "Cannot return {$requestedQty}. Only {$remainingQty} remaining for {$orig->product?->name}.",
                     ]);
                 }
 
@@ -90,7 +111,7 @@ class PurchaseReturnService
                     'unit_used'         => $orig->unit_used ?? $orig->product?->base_unit ?? 'Unit',
                     'quantity_returned' => $requestedQty,
                     'base_qty_deducted' => $baseQtyDeducted,
-                    'unit_price' => $orig->unit_cost ?? $orig->unit_price ?? $orig->purchase_price ?? 0,
+                    'unit_price'        => $orig->unit_cost ?? 0,
                     'gst_rate'          => $orig->gst_rate ?? 0,
                     'taxable_value'     => $taxable,
                     'cgst_amount'       => $cgst,
@@ -107,10 +128,10 @@ class PurchaseReturnService
             $debitNote = PurchaseReturn::create([
                 'fy_year'        => $next['fy_year'],
                 'debit_note_no'  => $next['document_no'],
-                'purchase_id'    => $purchase->id,
+                'purchase_id'    => $lockedPurchase->id,
                 'return_date'    => $returnDate->toDateString(),
-                'supplier_name'  => $purchase->supplier_name ?? 'Supplier',
-                'supplier_gstin' => $purchase->supplier_gstin ?? null,
+                'supplier_name'  => $lockedPurchase->supplier_name ?? 'Supplier',
+                'supplier_gstin' => $lockedPurchase->supplier_gstin ?? null,
                 'reason'         => $validated['reason'] ?? null,
                 'taxable_total'  => round($taxableTotal, 2),
                 'cgst_total'     => round($cgstTotal, 2),
@@ -123,16 +144,31 @@ class PurchaseReturnService
 
             foreach ($linePayloads as $item) {
                 $debitNote->items()->create($item);
+            }
 
-                // Deduct returned stock from inventory (negative delta)
+            // Deduct returned stock in product_id ASC order to prevent deadlocks
+            $sortedLines = collect($linePayloads)->sortBy('product_id')->values();
+            foreach ($sortedLines as $item) {
                 $this->stock->record(
                     $item['product_id'],
                     'purchase_return',
                     -abs($item['base_qty_deducted']),
                     PurchaseReturn::class,
                     $debitNote->id,
-                    "Debit Note: {$debitNote->debit_note_no} (Ref Purchase #{$purchase->id})"
+                    "Debit Note: {$debitNote->debit_note_no} (Ref Purchase #{$lockedPurchase->id})"
                 );
+            }
+
+            // Reduce purchase balance_due to stay consistent with SupplierLedgerService
+            $currentDue = round((float) $lockedPurchase->balance_due, 2);
+            if ($currentDue > 0) {
+                $newDue = max(0.00, round($currentDue - $grandTotal, 2));
+                $paid = round((float) $lockedPurchase->paid_amount, 2);
+                $status = $newDue <= 0.00 ? 'paid' : ($paid > 0.00 ? 'partial' : 'unpaid');
+                $lockedPurchase->update([
+                    'balance_due' => $newDue,
+                    'payment_status' => $status,
+                ]);
             }
 
             return $debitNote;

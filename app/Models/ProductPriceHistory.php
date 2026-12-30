@@ -18,6 +18,12 @@ class ProductPriceHistory extends Model
     ];
 
     protected $casts = [
+        'old_purchase_price' => 'decimal:2',
+        'new_purchase_price' => 'decimal:2',
+        'old_retail_price' => 'decimal:2',
+        'new_retail_price' => 'decimal:2',
+        'old_wholesale_price' => 'decimal:2',
+        'new_wholesale_price' => 'decimal:2',
         'created_at' => 'datetime',
     ];
 
@@ -29,5 +35,10 @@ class ProductPriceHistory extends Model
     public function purchase(): BelongsTo
     {
         return $this->belongsTo(Purchase::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 }

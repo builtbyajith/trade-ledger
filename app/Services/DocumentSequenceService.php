@@ -23,11 +23,22 @@ class DocumentSequenceService
         $shortFy = substr($fy, 2); // 26-27
 
         $prefix = match ($docType) {
-            'tax_invoice' => $settings->invoice_prefix ?? 'INV',
-            'estimate'    => $settings->estimate_prefix ?? 'EST',
-            'credit_note' => $settings->credit_note_prefix ?? 'CN',
-            'debit_note'  => $settings->debit_note_prefix ?? 'DN',
+            'tax_invoice' => 'PVC',
+            'estimate'    => 'EST',
+            'credit_note' => 'CN',
+            'debit_note'  => 'DN',
+            default       => throw new \InvalidArgumentException("Unsupported document type: {$docType}"),
         };
+
+        // Ensure the sequence row exists safely under concurrency before locking it
+        DB::table('document_sequences')->insertOrIgnore([
+            'fy_year' => $fy,
+            'doc_type' => $docType,
+            'prefix' => $prefix,
+            'last_number' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         $seq = DB::table('document_sequences')
             ->where('fy_year', $fy)
@@ -35,25 +46,15 @@ class DocumentSequenceService
             ->lockForUpdate()
             ->first();
 
-        if (! $seq) {
-            $next = 1;
-            DB::table('document_sequences')->insert([
-                'fy_year' => $fy,
-                'doc_type' => $docType,
-                'prefix' => $prefix,
-                'last_number' => $next,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-        } else {
-            $next = $seq->last_number + 1;
-            DB::table('document_sequences')
-                ->where('id', $seq->id)
-                ->update(['last_number' => $next, 'updated_at' => now()]);
-        }
+        $next = ((int) $seq->last_number) + 1;
+        $activePrefix = $seq->prefix ?: $prefix;
+
+        DB::table('document_sequences')
+            ->where('id', $seq->id)
+            ->update(['last_number' => $next, 'updated_at' => now()]);
 
         // Format: PVC/26-27/0001 (14 chars, <= 16 chars per GST law)
-        $formatted = sprintf('%s/%s/%04d', $prefix, $shortFy, $next);
+        $formatted = sprintf('%s/%s/%04d', $activePrefix, $shortFy, $next);
 
         return ['fy_year' => $fy, 'document_no' => $formatted];
     }

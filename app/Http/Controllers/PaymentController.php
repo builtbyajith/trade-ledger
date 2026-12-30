@@ -10,8 +10,8 @@ class PaymentController extends Controller
     public function store(Request $request, LedgerService $ledger)
     {
         $validated = $request->validate([
-            'customer_id' => 'nullable|exists:customers,id',
-            'invoice_id' => 'nullable|exists:invoices,id',
+            'customer_id' => 'required_without:invoice_id|nullable|exists:customers,id',
+            'invoice_id' => 'required_without:customer_id|nullable|exists:invoices,id',
             'amount' => 'required|numeric|min:0.01',
             'payment_mode' => 'required|in:Cash,UPI,NEFT/RTGS,Cheque',
             'reference_no' => 'nullable|string|max:100',

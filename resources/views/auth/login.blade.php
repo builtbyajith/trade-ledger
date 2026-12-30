@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login — PVC-Ledger</title>
+    <title>Login — HardLedger</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-slate-900 flex items-center justify-center p-4 antialiased">
     <div class="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden">
         <!-- Header -->
         <div class="bg-slate-800 px-6 py-5 text-white">
-            <h1 class="text-xl font-bold tracking-tight">PVC-Ledger</h1>
+            <h1 class="text-xl font-bold tracking-tight">HardLedger</h1>
             <p class="text-xs text-slate-400 mt-0.5">Wholesale & Retail GST Billing · Offline POS</p>
         </div>
 

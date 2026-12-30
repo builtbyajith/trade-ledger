@@ -9,11 +9,14 @@ use App\Models\ShopSetting;
 use App\Services\CreditNoteService;
 use App\Services\NumberToWordsService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class CreditNoteController extends Controller
 {
     public function index()
     {
+        Gate::authorize('manage-credit-notes');
+
         $creditNotes = CreditNote::with('originalInvoice:id,invoice_no', 'customer:id,name')
             ->latest('return_date')
             ->latest('id')
@@ -24,6 +27,8 @@ class CreditNoteController extends Controller
 
     public function create(Request $request, ?Invoice $invoice = null)
     {
+        Gate::authorize('manage-credit-notes');
+
         $settings = ShopSetting::firstOrFail();
 
         $selectedInvoice = $invoice
@@ -35,15 +40,25 @@ class CreditNoteController extends Controller
         $allFullyReturned = false;
 
         if ($selectedInvoice) {
-            $returnedMap = CreditNoteItem::query()
+            $returnedByItem = CreditNoteItem::query()
+                ->whereIn('invoice_item_id', $selectedInvoice->items->pluck('id'))
+                ->selectRaw('invoice_item_id, COALESCE(SUM(quantity_returned), 0) as total_returned')
+                ->groupBy('invoice_item_id')
+                ->pluck('total_returned', 'invoice_item_id');
+
+            $legacyReturnedByProduct = CreditNoteItem::query()
                 ->join('credit_notes', 'credit_notes.id', '=', 'credit_note_items.credit_note_id')
                 ->where('credit_notes.original_invoice_id', $selectedInvoice->id)
+                ->whereNull('credit_note_items.invoice_item_id')
                 ->selectRaw('credit_note_items.product_id, COALESCE(SUM(credit_note_items.quantity_returned), 0) as total_returned')
                 ->groupBy('credit_note_items.product_id')
                 ->pluck('total_returned', 'product_id');
 
             foreach ($selectedInvoice->items as $item) {
-                $alreadyReturned = round((float) ($returnedMap[$item->product_id] ?? 0), 3);
+                $alreadyReturned = round(
+                    (float) ($returnedByItem[$item->id] ?? 0) + (float) ($legacyReturnedByProduct[$item->product_id] ?? 0),
+                    3
+                );
                 $returnableQty = max(0.000, round((float) $item->quantity - $alreadyReturned, 3));
 
                 $item->already_returned_qty = $alreadyReturned;
@@ -73,6 +88,8 @@ class CreditNoteController extends Controller
         Invoice $invoice,
         CreditNoteService $creditNoteService
     ) {
+        Gate::authorize('manage-credit-notes');
+
         $validated = $request->validate([
             'return_date'             => 'required|date',
             'reason'                  => 'nullable|string|max:500',
@@ -90,8 +107,10 @@ class CreditNoteController extends Controller
 
     public function print(CreditNote $creditNote, NumberToWordsService $words)
     {
+        Gate::authorize('manage-credit-notes');
+
         $creditNote->load([
-            'items',
+            'items.product',
             'customer',
             'originalInvoice',
         ]);

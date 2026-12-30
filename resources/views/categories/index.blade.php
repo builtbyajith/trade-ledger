@@ -73,13 +73,13 @@
                                 <td class="px-4 py-3 text-right">
                                     <div class="inline-flex items-center gap-2">
                                         <button type="button"
-                                                @click="openEditModal({{ $category->id }}, '{{ addslashes($category->name) }}', {{ $category->is_active ? 'true' : 'false' }})"
+                                                @click="openEditModal({{ $category->id }}, @js($category->name), {{ $category->is_active ? 'true' : 'false' }})"
                                                 class="px-2.5 py-1 text-xs rounded border border-slate-200 text-slate-700 hover:bg-slate-100">
                                             Edit
                                         </button>
 
                                         <form action="{{ route('categories.destroy', $category) }}" method="POST" class="inline"
-                                              onsubmit="return confirm('Delete category {{ addslashes($category->name) }}?')">
+                                              onsubmit="return confirm('Delete this category?')">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit"

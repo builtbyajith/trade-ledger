@@ -77,20 +77,20 @@
     </div>
 
     <!-- Tabs -->
-    <div class="flex gap-2 border-b border-slate-200">
+    <div class="flex gap-2 border-b border-slate-200 overflow-x-auto">
         <button type="button" @click="tab = 'ledger'"
                 :class="tab === 'ledger' ? 'border-slate-900 text-slate-900 font-semibold' : 'border-transparent text-slate-500'"
-                class="px-4 py-2 border-b-2 text-sm">
+                class="px-4 py-2 border-b-2 text-sm whitespace-nowrap">
             Chronological Ledger Statement
         </button>
         <button type="button" @click="tab = 'purchases'"
                 :class="tab === 'purchases' ? 'border-slate-900 text-slate-900 font-semibold' : 'border-transparent text-slate-500'"
-                class="px-4 py-2 border-b-2 text-sm">
+                class="px-4 py-2 border-b-2 text-sm whitespace-nowrap">
             Purchase Bills &amp; Batch History ({{ $purchases->count() }})
         </button>
         <button type="button" @click="tab = 'payments'"
                 :class="tab === 'payments' ? 'border-slate-900 text-slate-900 font-semibold' : 'border-transparent text-slate-500'"
-                class="px-4 py-2 border-b-2 text-sm">
+                class="px-4 py-2 border-b-2 text-sm whitespace-nowrap">
             Payments &amp; Damaged Returns ({{ $payments->count() + $returns->count() }})
         </button>
     </div>
@@ -172,6 +172,7 @@
     <div x-show="tab === 'payments'" x-cloak class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-100 font-semibold text-sm text-slate-800">Payments Made</div>
+            <div class="overflow-x-auto">
             <table class="w-full text-xs">
                 <thead class="bg-slate-50 text-left text-slate-500 uppercase">
                     <tr><th class="px-3 py-2">Date</th><th class="px-3 py-2">Mode / Ref</th><th class="px-3 py-2 text-right">Amount</th></tr>
@@ -188,10 +189,12 @@
                     @endforelse
                 </tbody>
             </table>
+            </div>
         </div>
 
         <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
             <div class="px-4 py-3 border-b border-slate-100 font-semibold text-sm text-slate-800">Damaged Returns / Debit Notes</div>
+            <div class="overflow-x-auto">
             <table class="w-full text-xs">
                 <thead class="bg-slate-50 text-left text-slate-500 uppercase">
                     <tr><th class="px-3 py-2">Date</th><th class="px-3 py-2">Debit Note</th><th class="px-3 py-2 text-right">Value</th></tr>
@@ -208,6 +211,7 @@
                     @endforelse
                 </tbody>
             </table>
+            </div>
         </div>
     </div>
 </div>

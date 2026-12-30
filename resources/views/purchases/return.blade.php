@@ -3,9 +3,9 @@
 @section('title', 'Return Damaged Stock to Vendor')
 
 @section('content')
-<div class="p-6 max-w-5xl mx-auto space-y-5">
+<div class="p-4 sm:p-6 max-w-5xl mx-auto space-y-5">
 
-    <div class="flex items-center justify-between gap-4">
+    <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
             <h1 class="text-2xl font-bold text-slate-900">Return Damaged Goods to Vendor (Debit Note)</h1>
             <p class="text-sm text-slate-500">Purchase #{{ $purchase->id }} · {{ $purchase->supplier_name ?? 'Supplier' }}</p>
@@ -50,7 +50,8 @@
         </div>
 
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-            <table class="w-full text-sm">
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
                 <thead class="bg-slate-50 text-left text-xs text-slate-500 uppercase border-b border-slate-200">
                     <tr>
                         <th class="px-4 py-3">Product</th>
@@ -69,7 +70,11 @@
                                 <div class="font-medium text-slate-900">{{ $item->product?->name }}</div>
                                 <input type="hidden" name="items[{{ $idx }}][purchase_item_id]" value="{{ $item->id }}">
                             </td>
-                            <td class="px-4 py-3 text-right font-mono">{{ number_format($item->accepted_qty > 0 ? $item->accepted_qty : $item->quantity, 3) }}</td>
+                            @php
+                                $hasDamageSplit = (float) ($item->damaged_qty ?? 0) > 0 || (float) ($item->accepted_qty ?? 0) > 0;
+                                $acceptedDisplay = $hasDamageSplit ? (float) $item->accepted_qty : (float) $item->quantity;
+                            @endphp
+                            <td class="px-4 py-3 text-right font-mono">{{ number_format($acceptedDisplay, 3) }}</td>
                             <td class="px-4 py-3 text-right font-mono">{{ number_format($item->already_returned_qty, 3) }}</td>
                             <td class="px-4 py-3 text-right font-mono font-semibold">{{ number_format($item->returnable_qty, 3) }}</td>
                             <td class="px-4 py-3 text-right font-mono">₹{{ number_format($item->unit_cost ?? $item->unit_price ?? 0, 2) }}</td>
@@ -87,6 +92,7 @@
                     @endforeach
                 </tbody>
             </table>
+            </div>
         </div>
 
         <div class="flex justify-end gap-3">

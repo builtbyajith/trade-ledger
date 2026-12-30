@@ -33,6 +33,21 @@ class SupplierController extends Controller
         $suppliers = $query->paginate(20)->withQueryString();
         $settings  = ShopSetting::firstOrFail();
 
+        // Compute purchase returns total per supplier so row Pending Payable matches KPI & ledger
+        $supplierIds = $suppliers->pluck('id')->all();
+        $returnsBySupplier = empty($supplierIds)
+            ? collect()
+            : PurchaseReturn::query()
+                ->join('purchases', 'purchases.id', '=', 'purchase_returns.purchase_id')
+                ->whereIn('purchases.supplier_id', $supplierIds)
+                ->selectRaw('purchases.supplier_id, COALESCE(SUM(purchase_returns.grand_total), 0) as returns_total')
+                ->groupBy('purchases.supplier_id')
+                ->pluck('returns_total', 'supplier_id');
+
+        foreach ($suppliers as $s) {
+            $s->returns_total = round((float) ($returnsBySupplier[$s->id] ?? 0), 2);
+        }
+
         // KPI totals across all suppliers
         $totalBilled  = (float) Purchase::whereNotNull('supplier_id')->sum('grand_total');
         $totalPaid    = (float) SupplierPayment::sum('amount');

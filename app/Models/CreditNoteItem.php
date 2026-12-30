@@ -10,7 +10,7 @@ class CreditNoteItem extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'credit_note_id', 'product_id', 'quantity_returned', 'unit_used',
+        'credit_note_id', 'invoice_item_id', 'product_id', 'quantity_returned', 'unit_used',
         'base_qty_restored', 'unit_price', 'gst_rate', 'taxable_value',
         'cgst_amount', 'sgst_amount', 'igst_amount', 'line_total',
     ];
@@ -30,6 +30,11 @@ class CreditNoteItem extends Model
     public function creditNote(): BelongsTo
     {
         return $this->belongsTo(CreditNote::class);
+    }
+
+    public function invoiceItem(): BelongsTo
+    {
+        return $this->belongsTo(InvoiceItem::class);
     }
 
     public function product(): BelongsTo

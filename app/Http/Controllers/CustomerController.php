@@ -7,6 +7,7 @@ use App\Models\ShopSetting;
 use App\Models\IndianState;
 use App\Services\GstEngineService;
 use App\Services\LedgerService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class CustomerController extends Controller
@@ -14,7 +15,7 @@ class CustomerController extends Controller
     public function index(Request $request)
     {
         $query = Customer::withSum(
-            ['invoices as total_due' => fn ($q) => $q->where(fn ($sub) => $sub->where('doc_type', 'tax_invoice')->orWhere('is_converted', false))],
+            ['invoices as total_due' => fn ($q) => $q->where('doc_type', 'tax_invoice')],
             'balance_due'
         );
 
@@ -127,13 +128,15 @@ class CustomerController extends Controller
         $settings = ShopSetting::firstOrFail();
         $gstin = ! empty($validated['gstin']) ? strtoupper(trim($validated['gstin'])) : null;
         $stateCode = $gst->extractStateCode($gstin, $settings->state_code);
-        $customerType = $gst->isValidGstin($gstin) ? 'b2b' : 'retail';
+        $stateName = IndianState::where('code', $stateCode)->value('name') ?? $settings->state_name;
+        $customerType = $gst->isValidGstin($gstin) ? 'wholesale' : 'retail';
 
         $customer = Customer::create([
             'name'          => trim($validated['name']),
             'phone'         => $validated['phone'] ?? null,
             'gstin'         => $gstin,
             'state_code'    => $stateCode,
+            'state_name'    => $stateName,
             'address'       => $validated['address'] ?? null,
             'customer_type' => $customerType,
         ]);

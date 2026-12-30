@@ -19,6 +19,8 @@ class PurchaseItem extends Model
     protected $casts = [
         'conversion_factor' => 'decimal:3',
         'quantity' => 'decimal:3',
+        'damaged_qty' => 'decimal:3',
+        'accepted_qty' => 'decimal:3',
         'base_qty_added' => 'decimal:3',
         'unit_cost' => 'decimal:2',
         'gst_rate' => 'decimal:2',

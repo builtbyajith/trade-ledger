@@ -24,6 +24,8 @@ class Purchase extends Model
         'igst_amount' => 'decimal:2',
         'round_off' => 'decimal:2',
         'grand_total' => 'decimal:2',
+        'paid_amount' => 'decimal:2',
+        'balance_due' => 'decimal:2',
     ];
 
     public function items(): HasMany

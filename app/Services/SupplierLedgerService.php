@@ -78,7 +78,7 @@ class SupplierLedgerService
 
         $apply   = min($available, $due);
         $newPaid = round((float) $purchase->paid_amount + $apply, 2);
-        $newDue  = max(0.00, round((float) $purchase->grand_total - $newPaid, 2));
+        $newDue  = max(0.00, round($due - $apply, 2));
         $status  = $newDue <= 0 ? 'paid' : ($newPaid > 0 ? 'partial' : 'unpaid');
 
         $purchase->update([

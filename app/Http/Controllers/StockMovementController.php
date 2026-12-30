@@ -7,6 +7,7 @@ use App\Models\StockMovement;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class StockMovementController extends Controller
@@ -42,6 +43,8 @@ class StockMovementController extends Controller
 
     public function storeAdjustment(Request $request)
     {
+        Gate::authorize('is-owner');
+
         $validated = $request->validate([
             'product_id'      => 'required|exists:products,id',
             'adjustment_type' => 'required|in:damage,internal_use,audit_add,audit_deduct',

@@ -7,9 +7,11 @@ use App\Models\ShopSetting;
 
 class EWayBillService
 {
-    public function requiresEwayBill(float $grandTotal, string $posCode, ShopSetting $settings): bool
+    public function requiresEwayBill(float $grandTotal, ?string $posCode, ShopSetting $settings): bool
     {
-        if ($posCode !== $settings->state_code) {
+        $effectivePos = $posCode ?: $settings->state_code;
+
+        if ($effectivePos !== $settings->state_code) {
             return $grandTotal > (float) $settings->eway_inter_state_limit; // ₹50,000 default
         }
 
@@ -23,8 +25,8 @@ class EWayBillService
     public function buildNicJson(Invoice $invoice, ShopSetting $settings): array
     {
         $itemList = [];
+        $isIntra = ($invoice->place_of_supply_code === $settings->state_code);
         foreach ($invoice->items as $idx => $item) {
-            $isIntra = ($invoice->place_of_supply_code === $settings->state_code);
             $itemList[] = [
                 'itemNo' => $idx + 1,
                 'productName' => $item->product_name,
@@ -39,6 +41,11 @@ class EWayBillService
                 'cessRate' => 0,
             ];
         }
+
+        $freight = (float) $invoice->freight_loading_charges;
+        $freightTaxed = (float) $invoice->freight_gst_rate > 0;
+        $totalValue = round((float) $invoice->taxable_total + ($freightTaxed ? $freight : 0.0), 2);
+        $otherValue = round(($freightTaxed ? 0.0 : $freight) + (float) $invoice->round_off, 2);
 
         return [
             'version' => '1.0.04',
@@ -59,10 +66,11 @@ class EWayBillService
                 'toTrdName' => $invoice->customer_name,
                 'toStateCode' => (int) $invoice->place_of_supply_code,
                 'actToStateCode' => (int) $invoice->place_of_supply_code,
-                'totalValue' => (float) $invoice->taxable_total,
+                'totalValue' => $totalValue,
                 'cgstValue' => (float) $invoice->cgst_total,
                 'sgstValue' => (float) $invoice->sgst_total,
                 'igstValue' => (float) $invoice->igst_total,
+                'otherValue' => $otherValue,
                 'totInvValue' => (float) $invoice->grand_total,
                 'transMode' => 1, // Road
                 'transDistance' => (int) ($invoice->distance_km ?: 0),

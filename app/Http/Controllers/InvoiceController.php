@@ -37,17 +37,26 @@ class InvoiceController extends Controller
         GstEngineService $gst,
         EWayBillService $eway
     ) {
-        abort_if($estimate->doc_type !== 'estimate' || $estimate->is_converted, 422, 'Document cannot be converted.');
-
         $settings = ShopSetting::firstOrFail();
 
         $taxInvoice = DB::transaction(function () use ($estimate, $seq, $gst, $eway, $settings) {
-            $estimate->load('items');
+            $lockedEstimate = Invoice::where('id', $estimate->id)->lockForUpdate()->firstOrFail();
+            abort_if(
+                $lockedEstimate->doc_type !== 'estimate' || $lockedEstimate->is_converted,
+                422,
+                'Document cannot be converted.'
+            );
+
+            $lockedEstimate->load('items.product');
             $next = $seq->nextNumber('tax_invoice', now());
-            $posCode = $gst->extractStateCode($estimate->customer_gstin, $settings->state_code);
+            $fallbackPos = $lockedEstimate->place_of_supply_code ?: $settings->state_code;
+            $posCode = $gst->extractStateCode($lockedEstimate->customer_gstin, $fallbackPos);
+            $applyFreightGst = (float) $lockedEstimate->freight_loading_charges > 0
+                ? (float) $lockedEstimate->freight_gst_rate > 0
+                : true;
 
             $calc = $gst->calculateInvoiceTotals(
-                $estimate->items->map(fn ($i) => [
+                $lockedEstimate->items->map(fn ($i) => [
                     'product_id' => $i->product_id,
                     'product_name' => $i->product_name,
                     'hsn_code' => $i->hsn_code,
@@ -57,29 +66,32 @@ class InvoiceController extends Controller
                     'base_qty_deducted' => $i->base_qty_deducted,
                     'unit_price' => $i->unit_price,
                     'gst_rate' => $i->gst_rate,
-                    'is_tax_inclusive' => true,
+                    'is_tax_inclusive' => $lockedEstimate->billing_mode === 'wholesale'
+                        ? false
+                        : (bool) ($i->product?->is_tax_inclusive ?? true),
                     'cost_price_snapshot' => $i->cost_price_snapshot,
                 ])->toArray(),
                 $settings->state_code,
                 $posCode,
-                (float) $estimate->freight_loading_charges
+                (float) $lockedEstimate->freight_loading_charges,
+                $applyFreightGst
             );
 
-            $paid = (float) $estimate->paid_amount;
+            $paid = (float) $lockedEstimate->paid_amount;
             $balance = max(0.00, round($calc['grand_total'] - $paid, 2));
             $status = $balance <= 0 ? 'paid' : ($paid > 0 ? 'partial' : 'unpaid');
 
             $taxInvoice = Invoice::create([
                 'fy_year' => $next['fy_year'],
                 'doc_type' => 'tax_invoice',
-                'billing_mode' => $estimate->billing_mode,
+                'billing_mode' => $lockedEstimate->billing_mode,
                 'invoice_no' => $next['document_no'],
                 'invoice_date' => now()->toDateString(),
-                'customer_id' => $estimate->customer_id,
-                'customer_name' => $estimate->customer_name,
-                'customer_gstin' => $estimate->customer_gstin,
+                'customer_id' => $lockedEstimate->customer_id,
+                'customer_name' => $lockedEstimate->customer_name,
+                'customer_gstin' => $lockedEstimate->customer_gstin,
                 'place_of_supply_code' => $posCode,
-                'is_b2b' => $gst->isValidGstin($estimate->customer_gstin),
+                'is_b2b' => $gst->isValidGstin($lockedEstimate->customer_gstin),
                 'taxable_total' => $calc['taxable_total'],
                 'cgst_total' => $calc['cgst_total'],
                 'sgst_total' => $calc['sgst_total'],
@@ -93,11 +105,11 @@ class InvoiceController extends Controller
                 'balance_due' => $balance,
                 'payment_status' => $status,
                 'requires_eway_bill' => $eway->requiresEwayBill($calc['grand_total'], $posCode, $settings),
-                'vehicle_no' => $estimate->vehicle_no,
-                'transporter_name' => $estimate->transporter_name,
-                'transporter_id' => $estimate->transporter_id,
-                'distance_km' => $estimate->distance_km,
-                'converted_from_estimate_id' => $estimate->id,
+                'vehicle_no' => $lockedEstimate->vehicle_no,
+                'transporter_name' => $lockedEstimate->transporter_name,
+                'transporter_id' => $lockedEstimate->transporter_id,
+                'distance_km' => $lockedEstimate->distance_km,
+                'converted_from_estimate_id' => $lockedEstimate->id,
                 'user_id' => Auth::id(),
             ]);
 
@@ -121,7 +133,7 @@ class InvoiceController extends Controller
                 ]);
             }
 
-            $estimate->update(['is_converted' => true]);
+            $lockedEstimate->update(['is_converted' => true]);
 
             return $taxInvoice;
         });
@@ -158,12 +170,12 @@ class InvoiceController extends Controller
     public function updateEwayBill(Request $request, Invoice $invoice)
     {
         $validated = $request->validate([
-            'eway_bill_no'     => 'required|string|max:30',
+            'eway_bill_no'     => 'required|digits:12',
             'eway_valid_until' => 'nullable|date',
         ]);
 
         $invoice->update([
-            'eway_bill_no'     => strtoupper(trim($validated['eway_bill_no'])),
+            'eway_bill_no'     => trim($validated['eway_bill_no']),
             'eway_valid_until' => $validated['eway_valid_until'] ?? null,
         ]);
 

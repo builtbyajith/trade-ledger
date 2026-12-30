@@ -3,7 +3,7 @@
 @section('title', 'POS Billing')
 
 @section('content')
-<div x-data="posApp()" x-init="init()" class="h-[calc(100vh-3rem)] flex flex-col overflow-hidden p-3 lg:p-4 gap-3">
+<div x-data="posApp()" x-init="init()" class="min-h-[calc(100vh-3.5rem)] lg:h-[calc(100vh-3.5rem)] flex flex-col lg:overflow-hidden p-3 sm:p-4 gap-3">
 
     <!-- Top Bar: Title + Multi-Bill / Hold-Cart Tabs -->
     <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -53,8 +53,8 @@
     <!-- Main 2-Column Scroll-Safe Layout -->
     <div class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4">
 
-        <!-- Left Column: ONLY this column scrolls -->
-        <div class="lg:col-span-8 min-h-0 overflow-y-auto pr-1 space-y-3">
+        <!-- Left Column: scrolls independently on desktop -->
+        <div class="lg:col-span-8 min-h-0 lg:overflow-y-auto lg:pr-1 space-y-3">
 
             <!-- Billing & Customer Header Controls -->
             <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
@@ -252,8 +252,10 @@
                                     </td>
 
                                     <td class="px-3 py-2 align-top">
-                                        <input type="number" step="0.01" min="0" x-model.number="item.unit_price" @input="persist()"
-                                               class="w-full border border-slate-300 rounded px-2 py-1 text-right font-mono text-xs">
+                                        <input type="number" step="0.01" min="0" x-model.number="item.unit_price"
+                                               readonly
+                                               title="Rate is controlled by Product Master and Retail/Wholesale mode"
+                                               class="w-full border border-slate-200 bg-slate-50 rounded px-2 py-1 text-right font-mono text-xs text-slate-700 cursor-not-allowed">
                                     </td>
 
                                     <td class="px-3 py-2 align-top text-right font-mono text-xs text-slate-600 pt-2.5">
@@ -310,8 +312,8 @@
             </div>
         </div>
 
-        <!-- Right Column: Sticky Pinned Bill Summary -->
-        <div class="lg:col-span-4 min-h-0 overflow-y-auto space-y-3">
+        <!-- Right Column: Sticky Pinned Bill Summary on desktop -->
+        <div class="lg:col-span-4 min-h-0 lg:overflow-y-auto space-y-3">
             <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-2">
                     <h2 class="font-bold text-slate-900">Bill Summary</h2>
@@ -339,6 +341,11 @@
                     <div class="flex justify-between text-slate-600">
                         <span>Taxable Subtotal</span>
                         <span class="font-mono">₹<span x-text="totals.taxableTotal.toFixed(2)"></span></span>
+                    </div>
+
+                    <div x-show="totals.freight > 0" x-cloak class="flex justify-between text-slate-600 text-xs">
+                        <span>Freight / Loading</span>
+                        <span class="font-mono">₹<span x-text="totals.freight.toFixed(2)"></span></span>
                     </div>
 
                     <template x-if="isIntraState">
@@ -707,12 +714,12 @@
                     }
                 }
 
-                taxableTotal = this.round2(taxableTotal + freight);
+                taxableTotal = this.round2(taxableTotal);
                 cgstTotal = this.round2(cgstTotal);
                 sgstTotal = this.round2(sgstTotal);
                 igstTotal = this.round2(igstTotal);
 
-                const rawGrandTotal = this.round2(taxableTotal + cgstTotal + sgstTotal + igstTotal);
+                const rawGrandTotal = this.round2(taxableTotal + cgstTotal + sgstTotal + igstTotal + freight);
                 const grandTotal = Math.round(rawGrandTotal);
                 const roundOff = this.round2(grandTotal - rawGrandTotal);
 
@@ -731,7 +738,9 @@
             },
 
             round2(n) {
-                return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+                const num = Number(n) || 0;
+                const sign = num < 0 ? -1 : 1;
+                return sign * Math.round((Math.abs(num) + Number.EPSILON) * 100) / 100;
             },
 
             clampPaidAmount() {

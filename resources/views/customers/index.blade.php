@@ -117,7 +117,7 @@
                                 @endif
                             </td>
 
-                            <td class="px-4 py-3 text-right">
+                            <td class="px-4 py-3 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-2">
                                     <a href="{{ route('customers.khata', $customer) }}"
                                        class="px-2.5 py-1 text-xs rounded border border-indigo-200 bg-indigo-50 text-indigo-700 font-medium hover:bg-indigo-100">

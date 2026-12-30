@@ -226,7 +226,7 @@
                         <td class="text-center">{{ $i + 1 }}</td>
                         <td>{{ $item->product_name }}</td>
                         <td class="mono text-center">{{ $item->hsn_code }}</td>
-                        <td class="mono text-right">{{ number_format($item->quantity, 3) }}</td>
+                        <td class="mono text-right">{{ rtrim(rtrim(number_format((float) $item->quantity, 3, '.', ''), '0'), '.') }}</td>
                         <td>{{ $item->unit_used }}</td>
                         <td class="mono text-right">{{ number_format($item->unit_price, 2) }}</td>
                         <td class="mono text-right">{{ number_format($item->taxable_value, 2) }}</td>

@@ -27,22 +27,22 @@
             </p>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             <button type="button" @click="labelModalOpen = true"
-                    class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700">
+                    class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 whitespace-nowrap">
                 Print Barcode Labels
             </button>
             <button type="button" onclick="window.print()"
-                    class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50">
+                    class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50 whitespace-nowrap">
                 Print Page
             </button>
+            @can('manage-purchases')
+                <a href="{{ route('purchases.return.create', $purchase) }}"
+                   class="px-4 py-2 rounded-lg bg-amber-600 text-white text-sm font-semibold hover:bg-amber-700 whitespace-nowrap">
+                    Return Damaged to Vendor
+                </a>
+            @endcan
         </div>
-        @can('manage-purchases')
-            <a href="{{ route('purchases.return.create', $purchase) }}"
-            class="px-4 py-2 rounded-lg bg-amber-600 text-white text-sm font-semibold hover:bg-amber-700">
-                Return Damaged to Vendor
-            </a>
-        @endcan
     </div>
 
     <!-- Supplier & ITC Summary Cards -->
@@ -146,6 +146,40 @@
             </table>
         </div>
     </div>
+
+    @if($purchase->returns->isNotEmpty())
+        <div class="bg-white rounded-xl shadow-sm border border-amber-200 overflow-hidden">
+            <div class="px-5 py-3 border-b border-amber-100 bg-amber-50/50">
+                <h2 class="font-semibold text-amber-900">Issued Debit Notes (Vendor Damage Returns)</h2>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="bg-slate-50 text-left text-xs text-slate-500 uppercase">
+                        <tr>
+                            <th class="px-4 py-2.5">Debit Note No</th>
+                            <th class="px-4 py-2.5">Date</th>
+                            <th class="px-4 py-2.5">Reason</th>
+                            <th class="px-4 py-2.5 text-right">Taxable</th>
+                            <th class="px-4 py-2.5 text-right">Tax Reversed</th>
+                            <th class="px-4 py-2.5 text-right">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach($purchase->returns as $ret)
+                            <tr>
+                                <td class="px-4 py-2.5 font-mono text-xs font-semibold text-amber-800">{{ $ret->debit_note_no }}</td>
+                                <td class="px-4 py-2.5 font-mono text-xs">{{ $ret->return_date->format('d-m-Y') }}</td>
+                                <td class="px-4 py-2.5 text-xs text-slate-600">{{ $ret->reason ?: '—' }}</td>
+                                <td class="px-4 py-2.5 text-right font-mono text-xs">₹{{ number_format($ret->taxable_total, 2) }}</td>
+                                <td class="px-4 py-2.5 text-right font-mono text-xs">₹{{ number_format((float) $ret->cgst_total + (float) $ret->sgst_total + (float) $ret->igst_total, 2) }}</td>
+                                <td class="px-4 py-2.5 text-right font-mono text-xs font-semibold text-amber-800">₹{{ number_format($ret->grand_total, 2) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @endif
 
     @if($purchase->notes)
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 text-sm">

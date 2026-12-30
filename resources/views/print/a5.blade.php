@@ -133,22 +133,6 @@
                     <span class="mono bold">{{ $invoice->invoice_no }}</span>
                     &nbsp;|&nbsp;
                     <span class="bold">Date:</span> {{ $invoice->invoice_date->format('d-m-Y') }}<br>
-                    @if($invoice->eway_bill_no || $invoice->vehicle_no)
-                        @if($invoice->eway_bill_no)
-                            <span class="bold">E-Way:</span> <span class="mono">{{ $invoice->eway_bill_no }}</span>
-                        @endif
-                        @if($invoice->vehicle_no)
-                            &nbsp;|&nbsp;<span class="bold">Veh:</span> <span class="mono">{{ $invoice->vehicle_no }}</span>
-                        @endif
-                    @else
-                        <span class="bold">Mode:</span> {{ ucfirst($invoice->billing_mode) }}
-                        &nbsp;|&nbsp;
-                        <span class="bold">Status:</span> {{ ucfirst($invoice->payment_status) }}
-                    @endif
-                    <span class="bold">{{ $invoice->doc_type === 'tax_invoice' ? 'Invoice No:' : 'Doc No:' }}</span>
-                    <span class="mono bold">{{ $invoice->invoice_no }}</span>
-                    &nbsp;|&nbsp;
-                    <span class="bold">Date:</span> {{ $invoice->invoice_date->format('d-m-Y') }}<br>
                     <span class="bold">Mode:</span> {{ ucfirst($invoice->billing_mode) }}
                     &nbsp;|&nbsp;
                     <span class="bold">Status:</span> {{ ucfirst($invoice->payment_status) }}
@@ -194,7 +178,7 @@
                         <td class="text-center">{{ $i + 1 }}</td>
                         <td>{{ $item->product_name }}</td>
                         <td class="mono text-center">{{ $item->hsn_code }}</td>
-                        <td class="mono text-right">{{ number_format($item->quantity, 3) }}</td>
+                        <td class="mono text-right">{{ rtrim(rtrim(number_format((float) $item->quantity, 3, '.', ''), '0'), '.') }}</td>
                         <td>{{ $item->unit_used }}</td>
                         <td class="mono text-right">{{ number_format($item->unit_price, 2) }}</td>
                         <td class="mono text-right">{{ number_format($item->taxable_value, 2) }}</td>

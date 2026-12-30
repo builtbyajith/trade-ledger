@@ -2,8 +2,11 @@
 
 namespace App\Providers;
 
+use App\Models\ShopSetting;
 use App\Models\User;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -21,5 +24,11 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-credit-notes', fn (User $user): bool => $user->role === 'owner');
         Gate::define('manage-reports', fn (User $user): bool => $user->role === 'owner');
         Gate::define('manage-settings', fn (User $user): bool => $user->role === 'owner');
+
+        View::composer('layouts.app', function ($view) {
+            if (Schema::hasTable('shop_settings')) {
+                $view->with('shopSetting', ShopSetting::first());
+            }
+        });
     }
 }

@@ -17,6 +17,12 @@ class PurchaseReturn extends Model
 
     protected $casts = [
         'return_date' => 'date',
+        'taxable_total' => 'decimal:2',
+        'cgst_total' => 'decimal:2',
+        'sgst_total' => 'decimal:2',
+        'igst_total' => 'decimal:2',
+        'round_off' => 'decimal:2',
+        'grand_total' => 'decimal:2',
     ];
 
     public function purchase(): BelongsTo
@@ -27,5 +33,10 @@ class PurchaseReturn extends Model
     public function items(): HasMany
     {
         return $this->hasMany(PurchaseReturnItem::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 }

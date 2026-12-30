@@ -11,7 +11,7 @@ class CreditNote extends Model
     protected $fillable = [
         'fy_year', 'credit_note_no', 'return_date', 'original_invoice_id',
         'customer_id', 'taxable_total', 'cgst_total', 'sgst_total', 'igst_total',
-        'grand_total', 'reason', 'user_id',
+        'round_off', 'grand_total', 'reason', 'user_id',
     ];
 
     protected $casts = [
@@ -20,6 +20,7 @@ class CreditNote extends Model
         'cgst_total' => 'decimal:2',
         'sgst_total' => 'decimal:2',
         'igst_total' => 'decimal:2',
+        'round_off' => 'decimal:2',
         'grand_total' => 'decimal:2',
     ];
 

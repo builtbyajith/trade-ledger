@@ -45,7 +45,7 @@
     </div>
 
     <!-- Search -->
-    <form method="GET" action="{{ route('suppliers.index') }}" class="flex gap-2 max-w-md">
+    <form method="GET" action="{{ route('suppliers.index') }}" class="flex flex-wrap gap-2 w-full max-w-md">
         <input type="text" name="search" value="{{ request('search') }}"
                placeholder="Search supplier name, GSTIN, or phone..."
                class="flex-1 border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
@@ -72,7 +72,8 @@
                         $opening = (float) $s->opening_balance;
                         $billed  = (float) ($s->purchases_sum_grand_total ?? 0);
                         $paid    = (float) ($s->payments_sum_amount ?? 0);
-                        $pending = round($opening + $billed - $paid, 2);
+                        $returns = (float) ($s->returns_total ?? 0);
+                        $pending = round($opening + $billed - $paid - $returns, 2);
                     @endphp
                     <tr class="hover:bg-slate-50/70">
                         <td class="px-4 py-3 font-medium text-slate-900">

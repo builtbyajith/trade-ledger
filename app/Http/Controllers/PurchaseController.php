@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class PurchaseController extends Controller
 {
@@ -69,11 +70,22 @@ class PurchaseController extends Controller
         ]);
 
         $settings = ShopSetting::firstOrFail();
-        $supplierState = $gst->extractStateCode($validated['supplier_gstin'] ?? null, $settings->state_code);
+        $supplier = ! empty($validated['supplier_id']) ? Supplier::find($validated['supplier_id']) : null;
+        $supplierGstin = ! empty($validated['supplier_gstin'])
+            ? strtoupper(trim($validated['supplier_gstin']))
+            : ($supplier?->gstin ? strtoupper(trim($supplier->gstin)) : null);
+        $fallbackState = $supplier?->state_code ?: $settings->state_code;
+        $supplierState = $gst->extractStateCode($supplierGstin, $fallbackState);
         $isIntraState = ($supplierState === $settings->state_code);
         $fy = $seq->getCurrentFy(Carbon::parse($validated['invoice_date']));
 
-        $purchase = DB::transaction(function () use ($validated, $supplierState, $isIntraState, $fy, $stock) {
+        if ($supplierGstin && Purchase::where('supplier_gstin', $supplierGstin)->where('supplier_invoice_no', $validated['supplier_invoice_no'])->exists()) {
+            throw ValidationException::withMessages([
+                'supplier_invoice_no' => "Invoice {$validated['supplier_invoice_no']} is already recorded for GSTIN {$supplierGstin}.",
+            ]);
+        }
+
+        $purchase = DB::transaction(function () use ($validated, $supplierGstin, $supplierState, $isIntraState, $fy, $stock) {
             $taxableTotal     = 0.0;
             $cgstTotal        = 0.0;
             $sgstTotal        = 0.0;
@@ -81,8 +93,28 @@ class PurchaseController extends Controller
             $preparedItems    = [];
             $priceHistoryLogs = [];
 
+            // Pre-lock all unique products ordered by id ASC to prevent deadlocks
+            $productIds = collect($validated['items'])
+                ->pluck('product_id')
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+
+            $lockedProducts = Product::whereIn('id', $productIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            $runningStock = [];
+            foreach ($lockedProducts as $pid => $prod) {
+                $runningStock[$pid] = max(0.000, (float) $prod->current_stock);
+            }
+
             foreach ($validated['items'] as $row) {
-                $product = Product::where('id', $row['product_id'])->lockForUpdate()->firstOrFail();
+                $product = $lockedProducts->get((int) $row['product_id']);
                 $factor = ($product->secondary_unit && $row['unit_used'] === $product->secondary_unit)
                     ? (float) $product->conversion_factor
                     : 1.000;
@@ -121,12 +153,13 @@ class PurchaseController extends Controller
                 $oldRetail    = (float) $product->retail_price;
                 $oldWholesale = (float) $product->wholesale_price;
 
-                // Weighted average cost (in base unit)
+                // Weighted average cost (in base unit), tracking repeated product lines
                 $baseUnitCost = $factor > 0 ? round($unitCost / $factor, 2) : $unitCost;
-                $oldStock     = max(0.000, (float) $product->current_stock);
+                $oldStock     = $runningStock[$product->id];
                 $newAvgCost   = ($oldStock + $baseQtyAdded) > 0
                     ? round((($oldStock * $oldCost) + ($baseQtyAdded * $baseUnitCost)) / ($oldStock + $baseQtyAdded), 2)
                     : $baseUnitCost;
+                $runningStock[$product->id] = round($oldStock + $baseQtyAdded, 3);
 
                 $newRetail    = (isset($row['retail_price']) && $row['retail_price'] !== '' && (float) $row['retail_price'] > 0)
                     ? round((float) $row['retail_price'], 2)
@@ -185,7 +218,7 @@ class PurchaseController extends Controller
                 'fy_year'             => $fy,
                 'supplier_id'         => $validated['supplier_id'] ?? null,
                 'supplier_name'       => $validated['supplier_name'],
-                'supplier_gstin'      => ! empty($validated['supplier_gstin']) ? strtoupper($validated['supplier_gstin']) : null,
+                'supplier_gstin'      => $supplierGstin,
                 'supplier_state_code' => $supplierState,
                 'supplier_invoice_no' => $validated['supplier_invoice_no'],
                 'invoice_date'        => $validated['invoice_date'],
@@ -209,7 +242,11 @@ class PurchaseController extends Controller
 
             foreach ($preparedItems as $item) {
                 $purchase->items()->create($item);
+            }
 
+            // Record stock movements in product_id ASC order to prevent deadlocks
+            $sortedItems = collect($preparedItems)->sortBy('product_id')->values();
+            foreach ($sortedItems as $item) {
                 // Only accepted base stock enters the immutable stock ledger
                 if ($item['base_qty_added'] > 0) {
                     $note = "Purchase Inv: {$purchase->supplier_invoice_no}";
@@ -239,7 +276,7 @@ class PurchaseController extends Controller
     {
         Gate::authorize('manage-purchases');
 
-        $purchase->load('items.product', 'supplier');
+        $purchase->load('items.product', 'supplier', 'returns');
         return view('purchases.show', compact('purchase'));
     }
 }

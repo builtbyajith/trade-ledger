@@ -28,6 +28,7 @@ class LedgerService
             $entries->push([
                 'date'        => $inv->invoice_date,
                 'sort_order'  => 1,
+                'id'          => $inv->id,
                 'type'        => 'invoice',
                 'reference'   => $inv->invoice_no,
                 'description' => 'Tax Invoice (' . ucfirst($inv->billing_mode) . ')',
@@ -43,6 +44,7 @@ class LedgerService
             $entries->push([
                 'date'        => $pay->payment_date,
                 'sort_order'  => 2,
+                'id'          => $pay->id,
                 'type'        => 'payment',
                 'reference'   => $pay->reference_no ?: $pay->payment_mode,
                 'description' => 'Payment Received (' . $pay->payment_mode . ')',
@@ -61,6 +63,7 @@ class LedgerService
             $entries->push([
                 'date'        => $cn->return_date,
                 'sort_order'  => 3,
+                'id'          => $cn->id,
                 'type'        => 'credit_note',
                 'reference'   => $cn->credit_note_no,
                 'description' => 'Credit Note / Return' . ($refInv ? " (Ref {$refInv})" : ''),
@@ -71,7 +74,7 @@ class LedgerService
 
         // Sort chronologically and calculate running balance
         $sorted = $entries
-            ->sortBy(fn ($e) => $e['date']->format('Y-m-d') . '-' . $e['sort_order'])
+            ->sortBy(fn ($e) => $e['date']->format('Y-m-d') . '-' . $e['sort_order'] . '-' . str_pad((string) ($e['id'] ?? 0), 10, '0', STR_PAD_LEFT))
             ->values();
 
         $runningBalance = 0.00;
@@ -114,14 +117,11 @@ class LedgerService
                 $invoice = Invoice::where('id', $invoiceId)->lockForUpdate()->firstOrFail();
                 $this->applyAmountToInvoice($invoice, $amount);
             } elseif (! empty($data['customer_id'])) {
-                // FIFO allocation across oldest unpaid/partial invoices
+                // FIFO allocation across oldest unpaid/partial tax invoices only
                 $remaining = $amount;
                 $openInvoices = Invoice::where('customer_id', $data['customer_id'])
+                    ->where('doc_type', 'tax_invoice')
                     ->where('balance_due', '>', 0)
-                    ->where(function ($q) {
-                        $q->where('doc_type', 'tax_invoice')
-                          ->orWhere('is_converted', false);
-                    })
                     ->orderBy('invoice_date')
                     ->orderBy('id')
                     ->lockForUpdate()
@@ -142,12 +142,12 @@ class LedgerService
     }
 
     /**
-     * Apply a credit (payment or credit note) to a specific invoice.
+     * Apply a payment amount to a specific invoice (respecting prior Credit Notes on balance_due).
      */
     public function applyAmountToInvoice(Invoice $invoice, float $amount): void
     {
         $newPaid = round((float) $invoice->paid_amount + $amount, 2);
-        $newBalance = max(0.00, round((float) $invoice->grand_total - $newPaid, 2));
+        $newBalance = max(0.00, round((float) $invoice->balance_due - $amount, 2));
 
         $status = match (true) {
             $newBalance <= 0.00 => 'paid',

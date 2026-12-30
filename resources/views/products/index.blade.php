@@ -138,10 +138,10 @@
                                 @endif
                             </td>
 
-                            <td class="px-4 py-3 text-right">
+                            <td class="px-4 py-3 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-2">
                                     <button type="button"
-                                            @click="openLabelModal({{ $product->id }}, '{{ addslashes($product->name) }}', '{{ $product->barcode ?: $product->sku }}', '{{ number_format($product->retail_price, 2) }}')"
+                                            @click="openLabelModal({{ $product->id }}, @js($product->name), @js($product->barcode ?: $product->sku), @js(number_format($product->retail_price, 2)))"
                                             class="px-2.5 py-1 text-xs rounded border border-indigo-200 bg-indigo-50 text-indigo-700 font-medium hover:bg-indigo-100">
                                         Barcode
                                     </button>
@@ -157,7 +157,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" class="px-4 py-10 text-center text-slate-400">
+                            <td colspan="{{ auth()->user()?->role === 'owner' ? 9 : 8 }}" class="px-4 py-10 text-center text-slate-400">
                                 No products found matching your filters.
                             </td>
                         </tr>

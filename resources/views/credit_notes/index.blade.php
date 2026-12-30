@@ -18,17 +18,17 @@
     </div>
 
     <!-- Tabs (Shared with Invoices & Estimates) -->
-    <div class="flex items-center gap-2 border-b border-slate-200">
+    <div class="flex items-center gap-2 border-b border-slate-200 overflow-x-auto">
         <a href="{{ route('invoices.index', ['tab' => 'tax_invoice']) }}"
-           class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px border-transparent text-slate-500 hover:text-slate-700">
+           class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap border-transparent text-slate-500 hover:text-slate-700">
             Tax Invoices
         </a>
         <a href="{{ route('invoices.index', ['tab' => 'estimate']) }}"
-           class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px border-transparent text-slate-500 hover:text-slate-700">
+           class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap border-transparent text-slate-500 hover:text-slate-700">
             Estimates / Challans
         </a>
         <a href="{{ route('credit-notes.index') }}"
-           class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px border-slate-900 text-slate-900 font-semibold">
+           class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap border-slate-900 text-slate-900 font-semibold">
             Credit Notes (Returns)
         </a>
     </div>
@@ -110,7 +110,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="10" class="px-4 py-10 text-center text-slate-400">
+                            <td colspan="11" class="px-4 py-10 text-center text-slate-400">
                                 No credit notes (sales returns) have been issued yet.
                             </td>
                         </tr>
