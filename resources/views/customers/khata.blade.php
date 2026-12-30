@@ -33,10 +33,11 @@
         </div>
 
         <div class="flex items-center gap-2">
-            <button type="button" onclick="window.print()"
+            <a href="{{ route('customers.khata.print', $customer) }}"
+                target="_blank"
                 class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-medium hover:bg-slate-50">
-                Print Statement
-            </button>
+                    Print Statement
+            </a>
             <button type="button" @click="paymentModalOpen = true"
                 class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700">
                 + Record Payment

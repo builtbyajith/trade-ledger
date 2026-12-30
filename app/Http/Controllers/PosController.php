@@ -7,6 +7,7 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\ShopSetting;
+use App\Models\IndianState;
 use App\Services\DocumentSequenceService;
 use App\Services\EWayBillService;
 use App\Services\GstEngineService;
@@ -38,12 +39,15 @@ class PosController extends Controller
                 'wholesale_price',
                 'is_tax_inclusive',
                 'current_stock',
+                'low_stock_alert_qty',
             ]);
 
         $customers = Customer::orderBy('name')
             ->get(['id', 'name', 'phone', 'gstin', 'state_code', 'customer_type']);
 
-        return view('pos.create', compact('products', 'customers', 'settings'));
+        $states = IndianState::orderBy('code')->get(['code', 'name']);
+
+        return view('pos.create', compact('products', 'customers', 'settings', 'states'));
     }
 
     public function store(
@@ -60,7 +64,9 @@ class PosController extends Controller
             'customer_id' => 'nullable|exists:customers,id',
             'customer_name' => 'nullable|string|max:255',
             'customer_gstin' => 'nullable|string|size:15',
+            'place_of_supply_code' => 'nullable|string|size:2',
             'freight_loading_charges' => 'nullable|numeric|min:0',
+            'apply_freight_gst' => 'nullable|boolean',
             'paid_amount' => 'nullable|numeric|min:0',
             'payment_mode' => 'nullable|in:Cash,UPI,NEFT/RTGS,Cheque',
             'payment_reference' => 'nullable|string|max:100',
@@ -78,10 +84,16 @@ class PosController extends Controller
         $invoiceDate = ! empty($validated['invoice_date']) ? now()->parse($validated['invoice_date']) : now();
         $customerGstin = ! empty($validated['customer_gstin']) ? strtoupper(trim($validated['customer_gstin'])) : null;
         $isB2b = $gst->isValidGstin($customerGstin);
-        $posCode = $gst->extractStateCode($customerGstin, $settings->state_code);
-        $freight = (float) ($validated['freight_loading_charges'] ?? 0);
 
-        $invoice = DB::transaction(function () use ($validated, $settings, $invoiceDate, $customerGstin, $isB2b, $posCode, $freight, $seq, $gst, $eway, $stock) {
+        $fallbackPos = ! empty($validated['place_of_supply_code'])
+            ? $validated['place_of_supply_code']
+            : $settings->state_code;
+        $posCode = $gst->extractStateCode($customerGstin, $fallbackPos);
+
+        $freight = (float) ($validated['freight_loading_charges'] ?? 0);
+        $applyFreightGst = (bool) ($validated['apply_freight_gst'] ?? true);
+
+        $invoice = DB::transaction(function () use ($validated, $settings, $invoiceDate, $customerGstin, $isB2b, $posCode, $freight, $applyFreightGst, $seq, $gst, $eway, $stock) {
             $next = $seq->nextNumber($validated['doc_type'], $invoiceDate);
 
             // Authoritative server-side pricing & conversion factor lookup
@@ -99,6 +111,11 @@ class PosController extends Controller
                 $qty = (float) $row['quantity'];
                 $baseQtyDeducted = round($qty * $factor, 3);
 
+                // Wholesale is always Tax-Exclusive (+GST); Retail respects product flag
+                $isTaxInclusive = $validated['billing_mode'] === 'wholesale'
+                    ? false
+                    : (bool) $product->is_tax_inclusive;
+
                 $lineItemsInput[] = [
                     'product_id' => $product->id,
                     'product_name' => $product->name,
@@ -109,20 +126,34 @@ class PosController extends Controller
                     'base_qty_deducted' => $baseQtyDeducted,
                     'unit_price' => $unitPrice,
                     'gst_rate' => (float) $product->gst_rate,
-                    'is_tax_inclusive' => (bool) $product->is_tax_inclusive,
+                    'is_tax_inclusive' => $isTaxInclusive,
                     'cost_price_snapshot' => (float) $product->purchase_price,
                 ];
             }
 
+            // Only pass freight to GstEngineService if GST applies on freight
             $calc = $gst->calculateInvoiceTotals(
                 $lineItemsInput,
                 $settings->state_code,
                 $posCode,
-                $freight
+                $applyFreightGst ? $freight : 0.0
             );
 
+            // If freight GST toggle is OFF, add freight as untaxed and re-round grand total
+            if (! $applyFreightGst && $freight > 0) {
+                $rawGrand = round(
+                    $calc['taxable_total'] + $calc['cgst_total'] + $calc['sgst_total'] + $calc['igst_total'] + $freight,
+                    2
+                );
+                $calc['freight_loading_charges'] = round($freight, 2);
+                $calc['freight_gst_rate'] = 0.00;
+                $calc['freight_tax'] = 0.00;
+                $calc['grand_total'] = round($rawGrand, 0);
+                $calc['round_off'] = round($calc['grand_total'] - $rawGrand, 2);
+            }
+
             $grandTotal = (float) $calc['grand_total'];
-            $paidAmount = min($grandTotal, round((float) ($validated['paid_amount'] ?? 0), 2));
+            $paidAmount = min($grandTotal, max(0.00, round((float) ($validated['paid_amount'] ?? 0), 2)));
             $balanceDue = max(0.00, round($grandTotal - $paidAmount, 2));
             $paymentStatus = $balanceDue <= 0.00 ? 'paid' : ($paidAmount > 0.00 ? 'partial' : 'unpaid');
 

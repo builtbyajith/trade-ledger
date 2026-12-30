@@ -7,7 +7,7 @@
     <!-- Header -->
     <div class="flex flex-wrap items-center justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold text-slate-900">Sales, Estimates & Credit Notes</h1>
+            <h1 class="text-2xl font-bold text-slate-900">Sales, Estimates &amp; Credit Notes</h1>
             <p class="text-sm text-slate-500">Manage GST tax invoices, convert delivery challans, print formats, and E-Way bills.</p>
         </div>
         <a href="{{ route('pos.create') }}"
@@ -48,7 +48,7 @@
                         @if($tab === 'tax_invoice')
                             <th class="px-4 py-3">E-Way Bill</th>
                         @endif
-                        <th class="px-4 py-3 text-right">Print & Actions</th>
+                        <th class="px-4 py-3 text-right">Print &amp; Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -88,7 +88,23 @@
                             @if($tab === 'tax_invoice')
                                 <td class="px-4 py-3">
                                     @if($inv->eway_bill_no)
-                                        <div class="text-xs font-mono text-emerald-700 font-semibold">{{ $inv->eway_bill_no }}</div>
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="text-xs font-mono text-emerald-700 font-semibold">{{ $inv->eway_bill_no }}</span>
+                                            <button type="button"
+                                                    @click="openEwayModal(
+                                                        {{ $inv->id }},
+                                                        @js($inv->invoice_no),
+                                                        @js($inv->vehicle_no ?? ''),
+                                                        @js($inv->eway_bill_no),
+                                                        @js($inv->eway_valid_until ? $inv->eway_valid_until->format('Y-m-d\TH:i') : '')
+                                                    )"
+                                                    title="Edit E-Way Bill details"
+                                                    class="p-0.5 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition">
+                                                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
+                                                    <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z"/>
+                                                </svg>
+                                            </button>
+                                        </div>
                                         @if($inv->eway_valid_until)
                                             <div class="text-[10px] text-slate-500">Valid: {{ $inv->eway_valid_until->format('d/m/y H:i') }}</div>
                                         @endif
@@ -99,7 +115,13 @@
                                                 <a href="{{ route('invoices.eway.json', $inv) }}"
                                                    class="text-indigo-600 hover:underline font-medium">JSON</a>
                                                 <button type="button"
-                                                        @click="openEwayModal({{ $inv->id }}, '{{ $inv->invoice_no }}', '{{ $inv->vehicle_no ?? '' }}')"
+                                                        @click="openEwayModal(
+                                                            {{ $inv->id }},
+                                                            @js($inv->invoice_no),
+                                                            @js($inv->vehicle_no ?? ''),
+                                                            '',
+                                                            ''
+                                                        )"
                                                         class="text-emerald-700 hover:underline font-medium">
                                                     Enter No
                                                 </button>
@@ -123,6 +145,26 @@
                                     <a href="{{ route('print.show', ['invoice' => $inv, 'format' => 'thermal_58mm']) }}" target="_blank"
                                        class="px-2 py-1 text-xs rounded border border-slate-200 hover:bg-slate-100">58mm</a>
 
+                                    <!-- Receive Balance Payment Shortcut (₹ Pay) -->
+                                    @if((float) $inv->balance_due > 0 && $inv->customer_id)
+                                        <a href="{{ route('customers.khata', ['customer' => $inv->customer_id, 'invoice_id' => $inv->id]) }}"
+                                           title="Receive Balance Payment in Khata"
+                                           class="px-2 py-1 text-xs rounded bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition">
+                                            ₹ Pay
+                                        </a>
+                                    @endif
+
+                                    <!-- One-Click Sales Return / Credit Note Shortcut -->
+                                    @can('manage-credit-notes')
+                                        @if($tab === 'tax_invoice')
+                                            <a href="{{ route('credit-notes.create', ['invoice' => $inv->id]) }}"
+                                               title="Create Credit Note / Sales Return for {{ $inv->invoice_no }}"
+                                               class="px-2 py-1 text-xs rounded bg-amber-50 border border-amber-300 text-amber-800 font-semibold hover:bg-amber-100 transition">
+                                                Return
+                                            </a>
+                                        @endif
+                                    @endcan
+
                                     @if($tab === 'estimate' && ! $inv->is_converted)
                                         <form action="{{ route('estimates.convert', $inv) }}" method="POST" class="inline"
                                               onsubmit="return confirm('Convert {{ $inv->invoice_no }} to a sequential GST Tax Invoice?')">
@@ -140,7 +182,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" class="px-4 py-10 text-center text-slate-400">
+                            <td colspan="{{ $tab === 'tax_invoice' ? 9 : 8 }}" class="px-4 py-10 text-center text-slate-400">
                                 No {{ $tab === 'estimate' ? 'estimates' : 'tax invoices' }} found.
                             </td>
                         </tr>
@@ -154,29 +196,31 @@
         </div>
     </div>
 
-    <!-- E-Way Bill Modal -->
+    <!-- E-Way Bill Add / Edit Modal -->
     <div x-show="ewayModalOpen" x-cloak
          class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
         <div @click.outside="ewayModalOpen = false"
              class="bg-white rounded-xl shadow-xl w-full max-w-md p-5 space-y-4">
             <div class="flex items-center justify-between">
                 <h3 class="text-lg font-bold text-slate-900">
-                    Save E-Way Bill — <span class="font-mono text-base" x-text="activeInvoiceNo"></span>
+                    <span x-text="activeEwayBillNo ? 'Edit E-Way Bill' : 'Save E-Way Bill'"></span> —
+                    <span class="font-mono text-base" x-text="activeInvoiceNo"></span>
                 </h3>
-                <button type="button" @click="ewayModalOpen = false" class="text-slate-400 hover:text-slate-600">&times;</button>
+                <button type="button" @click="ewayModalOpen = false" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
             </div>
 
             <form :action="'/invoices/' + activeInvoiceId + '/eway-details'" method="POST" class="space-y-3">
                 @csrf
                 <div>
                     <label class="block text-xs font-medium text-slate-700 mb-1">12-Digit E-Way Bill Number *</label>
-                    <input type="text" name="eway_bill_no" maxlength="12" minlength="12" pattern="[0-9]{12}" required
+                    <input type="text" name="eway_bill_no" x-model="activeEwayBillNo"
+                           maxlength="12" minlength="12" pattern="[0-9]{12}" required
                            placeholder="e.g., 331000000001"
                            class="w-full border border-slate-300 rounded-lg px-3 py-2 font-mono text-sm">
                 </div>
                 <div>
-                    <label class="block text-xs font-medium text-slate-700 mb-1">Valid Until Date & Time *</label>
-                    <input type="datetime-local" name="eway_valid_until" required
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Valid Until Date &amp; Time *</label>
+                    <input type="datetime-local" name="eway_valid_until" x-model="activeEwayValidUntil" required
                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
                 </div>
                 <div>
@@ -207,10 +251,14 @@ function invoiceManager() {
         activeInvoiceId: null,
         activeInvoiceNo: '',
         activeVehicleNo: '',
-        openEwayModal(id, invoiceNo, vehicleNo) {
+        activeEwayBillNo: '',
+        activeEwayValidUntil: '',
+        openEwayModal(id, invoiceNo, vehicleNo = '', ewayBillNo = '', ewayValidUntil = '') {
             this.activeInvoiceId = id;
             this.activeInvoiceNo = invoiceNo;
             this.activeVehicleNo = vehicleNo;
+            this.activeEwayBillNo = ewayBillNo;
+            this.activeEwayValidUntil = ewayValidUntil;
             this.ewayModalOpen = true;
         }
     }

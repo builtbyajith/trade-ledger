@@ -154,4 +154,19 @@ class InvoiceController extends Controller
 
         return back()->with('success', "E-Way Bill {$validated['eway_bill_no']} saved.");
     }
+
+    public function updateEwayBill(Request $request, Invoice $invoice)
+    {
+        $validated = $request->validate([
+            'eway_bill_no'     => 'required|string|max:30',
+            'eway_valid_until' => 'nullable|date',
+        ]);
+
+        $invoice->update([
+            'eway_bill_no'     => strtoupper(trim($validated['eway_bill_no'])),
+            'eway_valid_until' => $validated['eway_valid_until'] ?? null,
+        ]);
+
+        return back()->with('success', "E-Way Bill updated for {$invoice->invoice_no}.");
+    }
 }

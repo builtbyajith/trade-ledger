@@ -95,4 +95,19 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('/print/{invoice}', [PrintController::class, 'show'])->name('print.show');
     Route::post('/labels/print', [LabelController::class, 'printLabels'])->name('labels.print');
+
+    Route::post('/customers/quick-store', [CustomerController::class, 'quickStore'])
+    ->name('customers.quickStore');
+
+    Route::patch('/invoices/{invoice}/eway-bill', [InvoiceController::class, 'updateEwayBill'])
+    ->name('invoices.eway-update');
+
+    Route::get('/credit-notes/create/{invoice?}', [CreditNoteController::class, 'create'])
+        ->name('credit-notes.create');
+    Route::post('/credit-notes', [CreditNoteController::class, 'store'])
+        ->name('credit-notes.store');
+    Route::get('/credit-notes/{creditNote}/print', [CreditNoteController::class, 'print'])
+        ->name('credit-notes.print');
+    Route::get('/customers/{customer}/khata/print', [CustomerController::class, 'printKhata'])
+        ->name('customers.khata.print');
 });

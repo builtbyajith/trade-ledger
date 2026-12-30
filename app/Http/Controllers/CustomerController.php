@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Customer;
+use App\Models\ShopSetting;
 use App\Models\IndianState;
 use App\Services\GstEngineService;
 use App\Services\LedgerService;
@@ -112,5 +113,49 @@ class CustomerController extends Controller
         $statement = $ledger->getCustomerStatement($customer);
 
         return view('customers.khata', compact('statement'));
+    }
+
+    public function quickStore(Request $request, GstEngineService $gst): JsonResponse
+    {
+        $validated = $request->validate([
+            'name'    => 'required|string|max:255',
+            'phone'   => 'nullable|string|max:20',
+            'gstin'   => 'nullable|string|size:15',
+            'address' => 'nullable|string|max:500',
+        ]);
+
+        $settings = ShopSetting::firstOrFail();
+        $gstin = ! empty($validated['gstin']) ? strtoupper(trim($validated['gstin'])) : null;
+        $stateCode = $gst->extractStateCode($gstin, $settings->state_code);
+        $customerType = $gst->isValidGstin($gstin) ? 'b2b' : 'retail';
+
+        $customer = Customer::create([
+            'name'          => trim($validated['name']),
+            'phone'         => $validated['phone'] ?? null,
+            'gstin'         => $gstin,
+            'state_code'    => $stateCode,
+            'address'       => $validated['address'] ?? null,
+            'customer_type' => $customerType,
+        ]);
+
+        return response()->json([
+            'status'   => 'ok',
+            'customer' => [
+                'id'            => (string) $customer->id,
+                'name'          => $customer->name,
+                'phone'         => $customer->phone,
+                'gstin'         => $customer->gstin,
+                'state_code'    => $customer->state_code,
+                'customer_type' => $customer->customer_type,
+            ],
+        ], 201);
+    }
+
+    public function printKhata(Customer $customer, LedgerService $ledger)
+    {
+        $settings  = ShopSetting::firstOrFail();
+        $statement = $ledger->getCustomerStatement($customer);
+
+        return view('print.khata', compact('customer', 'settings', 'statement'));
     }
 }

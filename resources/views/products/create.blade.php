@@ -4,6 +4,7 @@
 
 @section('content')
 <div x-data="productForm({
+        sku: '{{ old('sku', '') }}',
         baseUnit: '{{ old('base_unit', 'Piece') }}',
         secondaryUnit: '{{ old('secondary_unit', '') }}',
         conversionFactor: {{ old('conversion_factor', 1) ?: 1 }},
@@ -38,14 +39,14 @@
         <!-- 1. Basic Details -->
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4">
             <div class="border-b border-slate-100 pb-2">
-                <h2 class="font-semibold text-slate-900">1. Product Identity & Tax</h2>
+                <h2 class="font-semibold text-slate-900">1. Product Identity &amp; Tax</h2>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div class="md:col-span-2">
                     <label class="block text-xs font-medium text-slate-700 mb-1">Product Name *</label>
                     <input type="text" name="name" value="{{ old('name') }}" required
-                           placeholder="e.g., UPVC Pipe 1 Inch (3m Length)"
+                           placeholder="e.g., UPVC Pipe 1 Inch (20ft Length)"
                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
                 </div>
 
@@ -62,8 +63,14 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-medium text-slate-700 mb-1">SKU (Unique) *</label>
-                    <input type="text" name="sku" value="{{ old('sku') }}" required maxlength="64"
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-xs font-medium text-slate-700">SKU (Unique) *</label>
+                        <button type="button" @click="generateSku()"
+                                class="text-[11px] font-semibold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100">
+                            [Auto]
+                        </button>
+                    </div>
+                    <input type="text" name="sku" x-model="sku" required maxlength="64"
                            placeholder="e.g., PVC-PIPE-1IN"
                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm uppercase font-mono">
                 </div>
@@ -99,32 +106,31 @@
         <!-- 2. Multi-Unit Configuration -->
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4">
             <div class="border-b border-slate-100 pb-2">
-                <h2 class="font-semibold text-slate-900">2. Units & Conversion</h2>
-                <p class="text-xs text-slate-500">Inventory is always stored in the Base Unit. Use Secondary Unit for selling by Bundle, Box, Coil, or Bag.</p>
+                <h2 class="font-semibold text-slate-900">2. Units &amp; Conversion</h2>
+                <p class="text-xs text-slate-500">Inventory is always stored in the Base Unit. Use Secondary Unit for selling by Length, Bundle, Box, Coil, or Bag.</p>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                     <label class="block text-xs font-medium text-slate-700 mb-1">Base Unit *</label>
-                    <input type="text" name="base_unit" x-model="baseUnit" required list="base-units"
-                           placeholder="Piece, Kg, Meter, Feet"
-                           class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
-                    <datalist id="base-units">
-                        <option value="Piece">
-                        <option value="Length">
-                        <option value="Feet">
-                        <option value="Meter">
-                        <option value="Kg">
-                        <option value="Liter">
-                    </datalist>
+                    <select name="base_unit" x-model="baseUnit" required
+                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                        <option value="Piece">Piece</option>
+                        <option value="Feet">Feet</option>
+                        <option value="Meter">Meter</option>
+                        <option value="Kg">Kg</option>
+                        <option value="Liter">Liter</option>
+                        <option value="Set">Set</option>
+                    </select>
                 </div>
 
                 <div>
                     <label class="block text-xs font-medium text-slate-700 mb-1">Secondary Unit (Optional)</label>
                     <input type="text" name="secondary_unit" x-model="secondaryUnit" list="sec-units"
-                           placeholder="Bundle, Box, Coil, Bag"
+                           placeholder="Length, Bundle, Box, Coil, Bag"
                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
                     <datalist id="sec-units">
+                        <option value="Length">
                         <option value="Bundle">
                         <option value="Box">
                         <option value="Coil">
@@ -138,10 +144,16 @@
                     <input type="number" step="0.001" min="0.001" name="conversion_factor" x-model.number="conversionFactor"
                            :disabled="!secondaryUnit.trim()"
                            class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm font-mono disabled:bg-slate-100">
-                    <p x-show="secondaryUnit.trim()" class="text-[11px] text-indigo-700 mt-1 font-medium">
-                        1 <span x-text="secondaryUnit"></span> = <span x-text="Number(conversionFactor || 1).toFixed(3)"></span> <span x-text="baseUnit || 'unit'"></span>
-                    </p>
                 </div>
+            </div>
+
+            <!-- Live Unit Conversion Preview Badge -->
+            <div x-show="secondaryUnit.trim()" x-cloak
+                 class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-medium">
+                <span>Preview:</span>
+                <span class="font-mono font-bold">
+                    1 <span x-text="secondaryUnit.trim()"></span> = <span x-text="Number(conversionFactor || 1).toFixed(3)"></span> <span x-text="baseUnit"></span>
+                </span>
             </div>
         </div>
 
@@ -184,14 +196,14 @@
                 <input type="checkbox" name="is_tax_inclusive" value="1"
                        {{ old('is_tax_inclusive', true) ? 'checked' : '' }}
                        class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
-                <span>Selling prices are <strong>Tax Inclusive</strong> (GST is backed out automatically on invoice)</span>
+                <span>Retail Price / MRP is <strong>Tax-Inclusive</strong> (Wholesale price is always Tax-Exclusive + GST)</span>
             </label>
         </div>
 
         <!-- 4. Stock -->
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 space-y-4">
             <div class="border-b border-slate-100 pb-2">
-                <h2 class="font-semibold text-slate-900">4. Initial Inventory & Alerts</h2>
+                <h2 class="font-semibold text-slate-900">4. Initial Inventory &amp; Alerts</h2>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -227,12 +239,18 @@
 <script>
 function productForm(initial) {
     return {
+        sku: initial.sku || '',
         baseUnit: initial.baseUnit || 'Piece',
         secondaryUnit: initial.secondaryUnit || '',
         conversionFactor: Number(initial.conversionFactor || 1),
         purchasePrice: Number(initial.purchasePrice || 0),
         retailPrice: Number(initial.retailPrice || 0),
         wholesalePrice: Number(initial.wholesalePrice || 0),
+        generateSku() {
+            const ts = String(Date.now()).slice(-5);
+            const rand = Math.floor(100 + Math.random() * 900);
+            this.sku = `PRD-${ts}${rand}`;
+        }
     }
 }
 </script>

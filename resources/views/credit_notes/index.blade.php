@@ -49,6 +49,7 @@
                         <th class="px-4 py-3 text-right">SGST</th>
                         <th class="px-4 py-3 text-right">IGST</th>
                         <th class="px-4 py-3 text-right">Total Credit</th>
+                        <th class="px-4 py-3 text-right">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -98,6 +99,13 @@
                             </td>
                             <td class="px-4 py-3 text-right font-mono text-xs font-semibold text-rose-700">
                                 ₹{{ number_format($cn->grand_total, 2) }}
+                            </td>
+                            <td class="px-4 py-3 text-right whitespace-nowrap">
+                                <a href="{{ route('credit-notes.print', $cn) }}"
+                                target="_blank"
+                                class="inline-flex items-center px-2.5 py-1 rounded border border-slate-300 bg-white text-slate-700 text-xs font-medium hover:bg-slate-100 transition">
+                                    Print A4
+                                </a>
                             </td>
                         </tr>
                     @empty

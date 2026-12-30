@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\CreditNote;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -18,70 +19,74 @@ class LedgerService
     {
         $entries = collect();
 
-        // Debits: Tax Invoices & unconverted Estimates
-        $invoices = $customer->invoices()
-            ->where(function ($q) {
-                $q->where('doc_type', 'tax_invoice')
-                  ->orWhere('is_converted', false);
-            })
-            ->get(['id', 'invoice_no', 'doc_type', 'invoice_date', 'grand_total']);
+        // 1. Invoices (Debit — increases balance due)
+        $invoices = Invoice::where('customer_id', $customer->id)
+            ->where('doc_type', 'tax_invoice')
+            ->get();
 
         foreach ($invoices as $inv) {
             $entries->push([
-                'date' => $inv->invoice_date->format('Y-m-d'),
-                'sort_key' => $inv->invoice_date->format('Ymd') . '_1_' . str_pad((string) $inv->id, 8, '0', STR_PAD_LEFT),
-                'type' => $inv->doc_type === 'tax_invoice' ? 'Tax Invoice' : 'Estimate / Challan',
-                'reference' => $inv->invoice_no,
-                'debit' => (float) $inv->grand_total,
-                'credit' => 0.00,
+                'date'        => $inv->invoice_date,
+                'sort_order'  => 1,
+                'type'        => 'invoice',
+                'reference'   => $inv->invoice_no,
+                'description' => 'Tax Invoice (' . ucfirst($inv->billing_mode) . ')',
+                'debit'       => round((float) $inv->grand_total, 2),
+                'credit'      => 0.00,
             ]);
         }
 
-        // Credits: Payments
-        $payments = $customer->payments()->get(['id', 'payment_date', 'payment_mode', 'reference_no', 'amount']);
+        // 2. Payments (Credit — reduces balance due)
+        $payments = Payment::where('customer_id', $customer->id)->get();
+
         foreach ($payments as $pay) {
             $entries->push([
-                'date' => $pay->payment_date->format('Y-m-d'),
-                'sort_key' => $pay->payment_date->format('Ymd') . '_2_' . str_pad((string) $pay->id, 8, '0', STR_PAD_LEFT),
-                'type' => 'Payment (' . $pay->payment_mode . ')',
-                'reference' => $pay->reference_no ?: 'REC-' . $pay->id,
-                'debit' => 0.00,
-                'credit' => (float) $pay->amount,
+                'date'        => $pay->payment_date,
+                'sort_order'  => 2,
+                'type'        => 'payment',
+                'reference'   => $pay->reference_no ?: $pay->payment_mode,
+                'description' => 'Payment Received (' . $pay->payment_mode . ')',
+                'debit'       => 0.00,
+                'credit'      => round((float) $pay->amount, 2),
             ]);
         }
 
-        // Credits: Credit Notes (Sales Returns)
-        $creditNotes = $customer->creditNotes()->get(['id', 'credit_note_no', 'return_date', 'grand_total']);
+        // 3. Credit Notes / Sales Returns (Credit — reduces balance due)
+        $creditNotes = CreditNote::with('originalInvoice:id,invoice_no')
+            ->where('customer_id', $customer->id)
+            ->get();
+
         foreach ($creditNotes as $cn) {
+            $refInv = $cn->originalInvoice?->invoice_no;
             $entries->push([
-                'date' => $cn->return_date->format('Y-m-d'),
-                'sort_key' => $cn->return_date->format('Ymd') . '_3_' . str_pad((string) $cn->id, 8, '0', STR_PAD_LEFT),
-                'type' => 'Credit Note',
-                'reference' => $cn->credit_note_no,
-                'debit' => 0.00,
-                'credit' => (float) $cn->grand_total,
+                'date'        => $cn->return_date,
+                'sort_order'  => 3,
+                'type'        => 'credit_note',
+                'reference'   => $cn->credit_note_no,
+                'description' => 'Credit Note / Return' . ($refInv ? " (Ref {$refInv})" : ''),
+                'debit'       => 0.00,
+                'credit'      => round((float) $cn->grand_total, 2),
             ]);
         }
 
-        $sorted = $entries->sortBy('sort_key')->values();
-        $runningBalance = 0.00;
-        $totalDebit = 0.00;
-        $totalCredit = 0.00;
+        // Sort chronologically and calculate running balance
+        $sorted = $entries
+            ->sortBy(fn ($e) => $e['date']->format('Y-m-d') . '-' . $e['sort_order'])
+            ->values();
 
-        $rows = $sorted->map(function (array $row) use (&$runningBalance, &$totalDebit, &$totalCredit) {
-            $runningBalance = round($runningBalance + $row['debit'] - $row['credit'], 2);
-            $totalDebit += $row['debit'];
-            $totalCredit += $row['credit'];
-            $row['running_balance'] = $runningBalance;
-            return $row;
+        $runningBalance = 0.00;
+        $rows = $sorted->map(function ($e) use (&$runningBalance) {
+            $runningBalance = round($runningBalance + $e['debit'] - $e['credit'], 2);
+            $e['running_balance'] = $runningBalance;
+            return $e;
         });
 
         return [
-            'customer' => $customer,
-            'rows' => $rows,
-            'total_debit' => round($totalDebit, 2),
-            'total_credit' => round($totalCredit, 2),
-            'closing_balance' => round($runningBalance, 2),
+            'customer'        => $customer,
+            'rows'            => $rows,
+            'total_debit'     => round($rows->sum('debit'), 2),
+            'total_credit'    => round($rows->sum('credit'), 2),
+            'closing_balance' => $runningBalance,
         ];
     }
 
