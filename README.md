@@ -1,58 +1,101 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# HardLedger — Offline-First Wholesale & Retail PVC & Hardware GST ERP
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+**HardLedger** is a production-grade **Wholesale & Retail Billing, Indian GST Accounting, E-Way Bill, Multi-Printer, and Inventory Management System** built on **Laravel 13**, **PHP 8.3+**, **MySQL 8 (InnoDB)**, **Blade**, **Tailwind CSS v4**, **Alpine.js**, and **Chart.js**.
 
-## About Laravel
+Designed for Indian PVC, plumbing, sanitaryware, electrical, and general hardware businesses running on local Windows environments (XAMPP / Laragon) with **100% offline asset bundling** and zero mandatory internet dependency for daily counter billing.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Core Modules & Features
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+### 1. Executive Dashboard & Analytics
+- Real-time KPI cards tracking **Today's Sales** (Retail vs. Wholesale), **Monthly Revenue** (net of Credit Notes), **Pending Khata Receivables**, **Vendor Payables**, **Net Monthly GST Liability** (Output GST minus Purchase ITC), and **Today's Gross Profit**.
+- Offline **Chart.js** visualizations: **14-Day Retail vs. Wholesale Sales Trend**, **Revenue by Category**, and **6-Month Cash Flow (Invoiced vs. Collected)**.
+- Actionable watchlists for **Top 5 Pending Khata Debtors**, **Low & Negative Stock Alerts**, and **Pending E-Way Bills**.
 
-## Learning Laravel
+### 2. Fast Counter POS & Document Workflows
+- **Dual Pricing Modes:** Instant switch between **Retail** (Tax-Inclusive MRP) and **Wholesale** (Tax-Exclusive `+ GST`), with multi-bill **Hold-Cart Tabs** (`Bill 1`–`Bill 3`) persisted in `localStorage`.
+- **Fractional & Multi-Unit Quantities (`decimal(10,3)`):** Supports selling by base units (`Piece`, `Feet`, `Meter`, `Kg`, `Liter`) or bulk secondary units (`Bundle`, `Length`, `Box`, `Coil`, `Bag`) with automatic stock conversion.
+- **Estimates / Delivery Challans (`EST/26-27/...`):** Issue non-GST challans to contractors/plumbers and convert them into sequential GST Tax Invoices (`PVC/26-27/...`) with one click.
+- **Walk-In & Stock Guardrails:** Enforces configurable `allow_negative_stock` rules, prevents unpaid credit balances on walk-in customers, and includes a quick `+ New Customer` modal right on the POS screen.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+### 3. Indian & Tamil Nadu GST Engine + E-Way Bill Compliance
+- **Automated State Tax Splits:** Validates 15-digit buyer GSTINs, extracts the 2-digit State Code (`33` = Tamil Nadu), and automatically applies **Intra-State (`CGST + SGST`)** or **Inter-State (`IGST`)** with paisa-accurate rounding and composite-supply freight GST.
+- **E-Way Bill Compliance (NIC JSON v1.0.04):** Automatically flags invoices exceeding **₹1,00,000** (Tamil Nadu intra-state, configurable to ₹50,000) or **₹50,000** (inter-state), captures Part-B transport details (Vehicle No, Transporter ID, Distance), and exports valid NIC offline `.json` files for direct upload to the E-Way Bill Portal.
+- **CA-Ready GST Exports:** Monthly **GSTR-1** sales & CDNR/CDNUR credit note CSV export and **GSTR-2B** Purchase ITC register (including vendor Debit Note reversals).
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+### 4. Inventory, Purchases, Returns & Khata Ledgers
+- **Immutable Stock Ledger:** Every sale, purchase, customer return, vendor damage return, and warehouse adjustment is logged chronologically with running `balance_after`.
+- **Sales Returns (`CN/26-27/...`) & Vendor Damage Returns (`DN/26-27/...`):** Reverses stock, GST liability/ITC, and party balances while enforcing strict remaining-returnable quantity caps.
+- **Purchase Entry & Inline Margin Pricing:** Tracks supplier bills, unloaded damaged quantities, batch purchase cost history, and inline Wholesale/Retail selling price updates.
+- **Customer & Supplier *Khata* Ledgers:** Tracks partial and lump-sum payments (`Cash`, `UPI`, `NEFT/RTGS`, `Cheque`) with printable A4 party statements.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+### 5. Adaptive Multi-Printer & Offline Barcode Engine
+- Dynamically adapts print output per billing mode (`A4 GST Invoice`, `A5 Half-Page Invoice`, `80mm Thermal Roll`, `58mm Thermal Roll`).
+- Generates 100% offline **Code-128 SVG Barcode & MRP Price Labels** (`50x25mm`, `38x25mm 2-up`, and A4 sticker sheets) via `picqer/php-barcode-generator`.
 
-## Agentic Development
+### 6. Role-Based Access, Built-In User Guide & Demo Mode
+- **Owner vs. Staff Roles:** Restricts purchase cost prices, profit margins, purchases, vendor debit notes, credit notes, GST reports, and settings to `owner` accounts.
+- **Built-In Interactive Manual & Floating AI Copilot UI:** Includes a 6-tab **How It Works** user guide modal and a draggable **AI Copilot** chat widget ready for future LLM tool-calling integration.
+- **Demo Mode (`DEMO_MODE=true`):** Enables a header **Setup & Feedback Checklist** drawer for prospective clients and a secret-key-protected admin viewer (`/demo-feedback?key=...`).
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+---
+
+## Tech Stack
+- **Backend:** PHP 8.3+, Laravel 13, MySQL 8 (InnoDB with `DB::transaction()` and deadlock-safe `lockForUpdate()`)
+- **Frontend:** Blade, Vite, Tailwind CSS v4, Alpine.js, Chart.js (100% bundled offline)
+- **Barcodes:** `picqer/php-barcode-generator`
+
+---
+
+## Local & Demo Server Installation
 
 ```bash
-composer require laravel/boost --dev
+# 1. Clone the repository
+git clone https://github.com
+cd trade-ledger
 
-php artisan boost:install
+# 2. Install PHP & Node dependencies
+composer install
+npm install
+
+# 3. Configure environment
+cp .env.example .env
+php artisan key:generate
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Update your `.env` file with your MySQL credentials and app mode:
+```env
+APP_NAME="HardLedger"
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=trade_ledger
+DB_USERNAME=root
+DB_PASSWORD=
 
-## Contributing
+# Set DEMO_MODE=false when installing on a client's final local shop PC
+DEMO_MODE=true
+DEMO_ADMIN_KEY=hardledger2026
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Run migrations, seed realistic demo data, and build offline assets:
+```bash
+php artisan migrate:fresh --seed
+npm run build
+```
 
-## Code of Conduct
+---
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Verification & Testing
 
-## Security Vulnerabilities
+```bash
+# Compile & verify all Blade templates
+php artisan view:cache && php artisan view:clear
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+# Run the feature & concurrency audit test suite against MySQL
+php artisan test
 
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+# Create a timestamped local SQL backup
+php artisan app:backup-database
+```
