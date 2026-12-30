@@ -96,6 +96,8 @@ Route::middleware(['auth'])->group(function () {
         // Purchases, Vendor Returns & GSTR-2B ITC
         Route::middleware(['can:manage-purchases'])->group(function () {
             Route::resource('purchases', PurchaseController::class)->only(['index', 'create', 'store', 'show']);
+            Route::get('/purchase-returns', [PurchaseReturnController::class, 'index'])
+                ->name('purchase-returns.index');
             Route::get('/purchases/{purchase}/return', [PurchaseReturnController::class, 'create'])
                 ->name('purchases.return.create');
             Route::post('/purchases/{purchase}/return', [PurchaseReturnController::class, 'store'])

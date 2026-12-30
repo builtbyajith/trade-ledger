@@ -41,64 +41,65 @@
         </div>
     </div>
 
-    <!-- Top KPI Summary Strip (6 Cards) -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 {{ auth()->user()?->role === 'owner' ? 'xl:grid-cols-6' : 'xl:grid-cols-3' }} gap-4">
+    <!-- Top KPI Summary Strip (Balanced 3x2 Grid) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <!-- 1. Today's Total Sales -->
-        <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between">
+        <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between gap-2">
             <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Today's Sales</span>
-                <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold">Live</span>
+                <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Today's Sales</span>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">Live</span>
             </div>
-            <div class="mt-2 text-2xl font-bold font-mono text-slate-900">
+            <div class="text-xl xl:text-2xl font-bold font-mono tabular-nums tracking-tight text-slate-900">
                 ₹{{ number_format($kpis['today_total_sales'], 2) }}
             </div>
-            <div class="mt-1.5 text-[11px] text-slate-500 font-mono truncate">
-                Ret: ₹{{ number_format($kpis['today_retail_sales'], 0) }} ·
-                WS: ₹{{ number_format($kpis['today_wholesale_sales'], 0) }}
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 font-mono">
+                <span>Ret: ₹{{ number_format($kpis['today_retail_sales'], 0) }}</span>
+                <span class="text-slate-300">·</span>
+                <span>WS: ₹{{ number_format($kpis['today_wholesale_sales'], 0) }}</span>
             </div>
         </div>
 
         <!-- 2. Monthly Revenue -->
-        <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between">
+        <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between gap-2">
             <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Monthly Revenue</span>
-                <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">{{ now()->format('M') }}</span>
+                <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Monthly Revenue</span>
+                <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold">{{ now()->format('M Y') }}</span>
             </div>
-            <div class="mt-2 text-2xl font-bold font-mono text-indigo-700">
+            <div class="text-xl xl:text-2xl font-bold font-mono tabular-nums tracking-tight text-indigo-700">
                 ₹{{ number_format($kpis['monthly_revenue'], 2) }}
             </div>
-            <div class="mt-1.5 text-[11px] text-slate-500 font-mono truncate">
-                Net of CN: ₹{{ number_format($kpis['monthly_credit_notes'], 0) }}
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 font-mono">
+                <span>Net of CN: ₹{{ number_format($kpis['monthly_credit_notes'], 2) }}</span>
             </div>
         </div>
 
         <!-- 3. Pending Market Credit / Khata Receivable -->
-        <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between">
+        <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between gap-2">
             <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Khata Receivable</span>
-                <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-bold">
+                <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Khata Receivable</span>
+                <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold">
                     {{ $kpis['debtor_count'] }} {{ Str::plural('Party', $kpis['debtor_count']) }}
                 </span>
             </div>
-            <div class="mt-2 text-2xl font-bold font-mono text-amber-600">
+            <div class="text-xl xl:text-2xl font-bold font-mono tabular-nums tracking-tight text-amber-600">
                 ₹{{ number_format($kpis['pending_market_credit'], 2) }}
             </div>
-            <div class="mt-1.5 text-[11px] text-slate-500">
+            <div class="text-xs text-slate-500">
                 <a href="{{ route('customers.index') }}" class="text-indigo-600 hover:underline font-medium">View customer ledger &rarr;</a>
             </div>
         </div>
 
         @can('is-owner')
             <!-- 4. Pending Vendor Payables -->
-            <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between">
+            <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between gap-2">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Vendor Payables</span>
-                    <span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 text-[10px] font-bold">Owner</span>
+                    <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Vendor Payables</span>
+                    <span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold">Owner</span>
                 </div>
-                <div class="mt-2 text-2xl font-bold font-mono text-rose-600">
+                <div class="text-xl xl:text-2xl font-bold font-mono tabular-nums tracking-tight text-rose-600">
                     ₹{{ number_format($kpis['pending_vendor_payables'] ?? 0, 2) }}
                 </div>
-                <div class="mt-1.5 text-[11px] text-slate-500">
+                <div class="text-xs text-slate-500">
                     <a href="{{ route('suppliers.index') }}" class="text-indigo-600 hover:underline font-medium">Pay suppliers &rarr;</a>
                 </div>
             </div>
@@ -107,32 +108,33 @@
             @php
                 $netGst = (float) ($kpis['net_monthly_gst_liability'] ?? 0);
             @endphp
-            <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex flex-col justify-between">
+            <div class="bg-white rounded-xl p-5 shadow-sm border border-slate-200 flex flex-col justify-between gap-2">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Net GST Liability</span>
-                    <span class="px-1.5 py-0.5 rounded {{ $netGst > 0 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700' }} text-[10px] font-bold">
+                    <span class="text-xs font-semibold uppercase tracking-wide text-slate-500">Net GST Liability</span>
+                    <span class="px-2 py-0.5 rounded-full {{ $netGst > 0 ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700' }} text-[10px] font-bold">
                         {{ $netGst >= 0 ? 'Payable' : 'ITC Cr' }}
                     </span>
                 </div>
-                <div class="mt-2 text-2xl font-bold font-mono {{ $netGst > 0 ? 'text-slate-900' : 'text-emerald-700' }}">
+                <div class="text-xl xl:text-2xl font-bold font-mono tabular-nums tracking-tight {{ $netGst > 0 ? 'text-slate-900' : 'text-emerald-700' }}">
                     ₹{{ number_format(abs($netGst), 2) }}
                 </div>
-                <div class="mt-1.5 text-[11px] text-slate-500 font-mono truncate">
-                    Out: ₹{{ number_format($kpis['monthly_output_gst'] ?? 0, 0) }} ·
-                    ITC: ₹{{ number_format($kpis['monthly_input_itc'] ?? 0, 0) }}
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 font-mono">
+                    <span>Out: ₹{{ number_format($kpis['monthly_output_gst'] ?? 0, 2) }}</span>
+                    <span class="text-slate-300">·</span>
+                    <span>ITC: ₹{{ number_format($kpis['monthly_input_itc'] ?? 0, 2) }}</span>
                 </div>
             </div>
 
             <!-- 6. Today's Gross Profit -->
-            <div class="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-xl p-4 shadow-sm border border-emerald-200 flex flex-col justify-between">
+            <div class="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-xl p-5 shadow-sm border border-emerald-200 flex flex-col justify-between gap-2">
                 <div class="flex items-center justify-between gap-2">
-                    <span class="text-[11px] font-semibold uppercase tracking-wide text-emerald-800">Today Gross Profit</span>
-                    <span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold">Owner</span>
+                    <span class="text-xs font-semibold uppercase tracking-wide text-emerald-800">Today Gross Profit</span>
+                    <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold">Owner</span>
                 </div>
-                <div class="mt-2 text-2xl font-bold font-mono text-emerald-800">
+                <div class="text-xl xl:text-2xl font-bold font-mono tabular-nums tracking-tight text-emerald-800">
                     ₹{{ number_format($kpis['today_gross_profit'] ?? 0, 2) }}
                 </div>
-                <div class="mt-1.5 text-[11px] text-emerald-700/80">
+                <div class="text-xs text-emerald-700/80">
                     Net of COGS &amp; returns
                 </div>
             </div>
@@ -195,46 +197,49 @@
         </div>
     </div>
 
-    <!-- Actionable Operational Tables (Bottom Grid) -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <!-- 1. Top 5 Pending Khata Debtors -->
+    <!-- Actionable Operational Tables (Spacious 2-Column + Full-Width Bottom) -->
+    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <!-- Left Card: Top 5 Pending Khata Debtors -->
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
-            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
                 <div>
                     <h2 class="font-bold text-slate-900 text-sm">Top 5 Pending Khata Debtors</h2>
                     <p class="text-[11px] text-slate-500">Highest unpaid tax invoice balances</p>
                 </div>
-                <a href="{{ route('customers.index') }}" class="text-xs text-indigo-600 hover:underline font-medium">All &rarr;</a>
+                <a href="{{ route('customers.index') }}" class="text-xs text-indigo-600 hover:underline font-medium whitespace-nowrap">All &rarr;</a>
             </div>
             <div class="overflow-x-auto flex-1">
                 <table class="w-full text-sm">
                     <thead class="bg-slate-50 text-left text-[11px] text-slate-500 uppercase">
                         <tr>
                             <th class="px-4 py-2.5">Customer</th>
-                            <th class="px-4 py-2.5 text-right">Due (₹)</th>
-                            <th class="px-4 py-2.5 text-right">Action</th>
+                            <th class="px-4 py-2.5">Phone</th>
+                            <th class="px-4 py-2.5 text-right whitespace-nowrap">Due (₹)</th>
+                            <th class="px-4 py-2.5 text-right whitespace-nowrap">Action</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @forelse($topDebtors as $debtor)
                             <tr class="hover:bg-slate-50/70">
-                                <td class="px-4 py-2.5">
-                                    <div class="font-medium text-slate-900 truncate max-w-[140px]">{{ $debtor->name }}</div>
-                                    <div class="text-[11px] font-mono text-slate-400">{{ $debtor->phone ?: 'No phone' }}</div>
+                                <td class="px-4 py-3 font-medium text-slate-900">
+                                    {{ $debtor->name }}
                                 </td>
-                                <td class="px-4 py-2.5 text-right font-mono text-xs font-bold text-rose-600">
+                                <td class="px-4 py-3 font-mono text-xs text-slate-500 whitespace-nowrap">
+                                    {{ $debtor->phone ?: '—' }}
+                                </td>
+                                <td class="px-4 py-3 text-right font-mono text-xs font-bold tabular-nums text-rose-600 whitespace-nowrap">
                                     ₹{{ number_format((float) $debtor->total_due, 2) }}
                                 </td>
-                                <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                                <td class="px-4 py-3 text-right whitespace-nowrap">
                                     <a href="{{ route('customers.khata', $debtor) }}"
-                                       class="inline-flex items-center px-2.5 py-1 rounded bg-emerald-600 text-white text-[11px] font-semibold hover:bg-emerald-700 transition">
+                                       class="inline-flex items-center px-3 py-1 rounded-md bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition">
                                         ₹ Collect
                                     </a>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="3" class="px-4 py-8 text-center text-xs text-slate-400">
+                                <td colspan="4" class="px-4 py-8 text-center text-xs text-slate-400">
                                     All customer Khata accounts are settled!
                                 </td>
                             </tr>
@@ -244,24 +249,25 @@
             </div>
         </div>
 
-        <!-- 2. Low & Negative Stock Watchlist -->
+        <!-- Right Card: Low & Negative Stock Watchlist -->
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
-            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
                 <div>
                     <h2 class="font-bold text-slate-900 text-sm">Low &amp; Negative Stock Watchlist</h2>
                     <p class="text-[11px] text-slate-500">{{ $kpis['low_stock_alerts'] }} active item(s) at or below alert qty</p>
                 </div>
-                <a href="{{ route('products.index', ['low_stock' => 1]) }}" class="text-xs text-indigo-600 hover:underline font-medium">All &rarr;</a>
+                <a href="{{ route('products.index', ['low_stock' => 1]) }}" class="text-xs text-indigo-600 hover:underline font-medium whitespace-nowrap">All &rarr;</a>
             </div>
             <div class="overflow-x-auto flex-1">
                 <table class="w-full text-sm">
                     <thead class="bg-slate-50 text-left text-[11px] text-slate-500 uppercase">
                         <tr>
                             <th class="px-4 py-2.5">Product</th>
-                            <th class="px-4 py-2.5 text-right">Stock</th>
-                            <th class="px-4 py-2.5 text-right">Alert</th>
+                            <th class="px-4 py-2.5">SKU</th>
+                            <th class="px-4 py-2.5 text-right whitespace-nowrap">Stock</th>
+                            <th class="px-4 py-2.5 text-right whitespace-nowrap">Alert Qty</th>
                             @can('manage-purchases')
-                                <th class="px-4 py-2.5 text-right">Restock</th>
+                                <th class="px-4 py-2.5 text-right whitespace-nowrap">Action</th>
                             @endcan
                         </tr>
                     </thead>
@@ -271,21 +277,23 @@
                                 $isNeg = (float) $product->current_stock < 0;
                             @endphp
                             <tr class="hover:bg-slate-50/70 {{ $isNeg ? 'bg-rose-50/50' : '' }}">
-                                <td class="px-4 py-2.5">
-                                    <div class="font-medium text-slate-900 truncate max-w-[140px]">{{ $product->name }}</div>
-                                    <div class="text-[10px] font-mono text-slate-400">{{ $product->sku }}</div>
+                                <td class="px-4 py-3 font-medium text-slate-900">
+                                    {{ $product->name }}
                                 </td>
-                                <td class="px-4 py-2.5 text-right font-mono text-xs font-bold {{ $isNeg ? 'text-rose-700' : 'text-amber-700' }}">
-                                    {{ number_format((float) $product->current_stock, 3) }}
+                                <td class="px-4 py-3 font-mono text-xs text-slate-500 whitespace-nowrap">
+                                    {{ $product->sku }}
+                                </td>
+                                <td class="px-4 py-3 text-right font-mono text-xs font-bold tabular-nums whitespace-nowrap {{ $isNeg ? 'text-rose-700' : 'text-amber-700' }}">
+                                    {{ rtrim(rtrim(number_format((float) $product->current_stock, 3, '.', ''), '0'), '.') ?: '0' }}
                                     <span class="text-[10px] font-sans font-normal text-slate-500">{{ $product->base_unit }}</span>
                                 </td>
-                                <td class="px-4 py-2.5 text-right font-mono text-[11px] text-slate-500">
-                                    {{ number_format((float) $product->low_stock_alert_qty, 3) }}
+                                <td class="px-4 py-3 text-right font-mono text-xs tabular-nums text-slate-500 whitespace-nowrap">
+                                    {{ rtrim(rtrim(number_format((float) $product->low_stock_alert_qty, 3, '.', ''), '0'), '.') ?: '0' }}
                                 </td>
                                 @can('manage-purchases')
-                                    <td class="px-4 py-2.5 text-right whitespace-nowrap">
+                                    <td class="px-4 py-3 text-right whitespace-nowrap">
                                         <a href="{{ route('purchases.create') }}"
-                                           class="inline-flex items-center px-2 py-1 rounded border border-indigo-200 bg-indigo-50 text-indigo-700 text-[11px] font-semibold hover:bg-indigo-100 transition">
+                                           class="inline-flex items-center px-2.5 py-1 rounded-md border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100 transition">
                                             + Restock
                                         </a>
                                     </td>
@@ -293,7 +301,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="{{ auth()->user()?->role === 'owner' ? 4 : 3 }}" class="px-4 py-8 text-center text-xs text-slate-400">
+                                <td colspan="{{ auth()->user()?->role === 'owner' ? 5 : 4 }}" class="px-4 py-8 text-center text-xs text-slate-400">
                                     All products are well stocked.
                                 </td>
                             </tr>
@@ -303,30 +311,36 @@
             </div>
         </div>
 
-        <!-- 3. Pending E-Way Bills & Recent Invoices -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
-            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <!-- Full-Width Bottom Card: E-Way Bills & Recent Invoices -->
+        <div class="xl:col-span-2 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
                 <div>
                     <h2 class="font-bold text-slate-900 text-sm">E-Way Bills &amp; Recent Invoices</h2>
-                    <p class="text-[11px] text-slate-500">{{ $kpis['pending_eway_bills'] }} pending E-Way Bill(s)</p>
+                    <p class="text-[11px] text-slate-500">{{ $kpis['pending_eway_bills'] }} pending E-Way Bill(s) requiring attention alongside your 5 most recent tax invoices</p>
                 </div>
-                <a href="{{ route('invoices.index') }}" class="text-xs text-indigo-600 hover:underline font-medium">All &rarr;</a>
+                <a href="{{ route('invoices.index') }}" class="text-xs text-indigo-600 hover:underline font-medium whitespace-nowrap">View All Invoices &rarr;</a>
             </div>
 
             @if($pendingEwayInvoices->isNotEmpty())
                 <div class="bg-amber-50/70 border-b border-amber-200 divide-y divide-amber-100">
                     @foreach($pendingEwayInvoices as $inv)
-                        <div class="px-4 py-2 flex items-center justify-between gap-2 text-xs">
-                            <div class="min-w-0">
-                                <span class="px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-900 font-bold text-[10px] mr-1">E-WAY</span>
-                                <span class="font-mono font-semibold text-slate-900">{{ $inv->invoice_no }}</span>
-                                <div class="text-[11px] text-amber-900/80 truncate">{{ $inv->customer_name }}</div>
+                        <div class="px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                                <span class="px-2 py-0.5 rounded bg-amber-200 text-amber-900 font-bold text-[10px] shrink-0">E-WAY PENDING</span>
+                                <span class="font-mono font-bold text-slate-900">{{ $inv->invoice_no }}</span>
+                                <span class="text-slate-400">·</span>
+                                <span class="text-slate-800 font-medium">{{ $inv->customer_name }}</span>
+                                <span class="font-mono text-[11px] text-slate-500">(POS: {{ $inv->place_of_supply_code }})</span>
                             </div>
-                            <div class="text-right shrink-0 flex items-center gap-2">
-                                <span class="font-mono font-bold text-slate-900">₹{{ number_format((float) $inv->grand_total, 0) }}</span>
+                            <div class="flex items-center gap-3 shrink-0">
+                                <span class="font-mono font-bold tabular-nums text-slate-900">₹{{ number_format((float) $inv->grand_total, 2) }}</span>
                                 <a href="{{ route('invoices.eway.json', $inv) }}"
-                                   class="px-2 py-0.5 rounded bg-indigo-600 text-white text-[10px] font-semibold hover:bg-indigo-700">
-                                    JSON
+                                   class="px-2.5 py-1 rounded-md bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 whitespace-nowrap">
+                                    Download JSON
+                                </a>
+                                <a href="{{ route('print.show', $inv) }}" target="_blank"
+                                   class="px-2.5 py-1 rounded-md border border-slate-300 bg-white text-slate-700 text-xs font-medium hover:bg-slate-50 whitespace-nowrap">
+                                    Print
                                 </a>
                             </div>
                         </div>
@@ -338,31 +352,58 @@
                 <table class="w-full text-sm">
                     <thead class="bg-slate-50 text-left text-[11px] text-slate-500 uppercase">
                         <tr>
-                            <th class="px-4 py-2">Invoice</th>
-                            <th class="px-4 py-2">Customer</th>
-                            <th class="px-4 py-2 text-right">Amount</th>
+                            <th class="px-4 py-2.5 whitespace-nowrap">Invoice No</th>
+                            <th class="px-4 py-2.5 whitespace-nowrap">Date</th>
+                            <th class="px-4 py-2.5">Customer</th>
+                            <th class="px-4 py-2.5 whitespace-nowrap">Mode</th>
+                            <th class="px-4 py-2.5 whitespace-nowrap">E-Way Status</th>
+                            <th class="px-4 py-2.5 text-right whitespace-nowrap">Grand Total (₹)</th>
+                            <th class="px-4 py-2.5 text-right whitespace-nowrap">Actions</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @forelse($recentInvoices as $inv)
                             <tr class="hover:bg-slate-50/70">
-                                <td class="px-4 py-2.5 whitespace-nowrap">
-                                    <a href="{{ route('print.show', $inv) }}" target="_blank"
-                                       class="font-mono text-xs font-semibold text-indigo-700 hover:underline">
-                                        {{ $inv->invoice_no }}
-                                    </a>
-                                    <div class="text-[10px] text-slate-400 capitalize">{{ $inv->billing_mode }} · {{ $inv->payment_status }}</div>
+                                <td class="px-4 py-3 font-mono text-xs font-semibold text-indigo-700 whitespace-nowrap">
+                                    {{ $inv->invoice_no }}
                                 </td>
-                                <td class="px-4 py-2.5 text-xs text-slate-700 truncate max-w-[120px]">
+                                <td class="px-4 py-3 font-mono text-xs text-slate-600 whitespace-nowrap">
+                                    {{ $inv->invoice_date?->format('d-m-Y') }}
+                                </td>
+                                <td class="px-4 py-3 font-medium text-slate-900">
                                     {{ $inv->customer_name }}
                                 </td>
-                                <td class="px-4 py-2.5 text-right font-mono text-xs font-semibold text-slate-900">
+                                <td class="px-4 py-3 text-xs whitespace-nowrap">
+                                    <span class="capitalize px-2 py-0.5 rounded-full {{ $inv->billing_mode === 'wholesale' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-700' }} font-medium">
+                                        {{ $inv->billing_mode }}
+                                    </span>
+                                    <span class="ml-1 capitalize text-[11px] text-slate-500">· {{ $inv->payment_status }}</span>
+                                </td>
+                                <td class="px-4 py-3 text-xs whitespace-nowrap">
+                                    @if($inv->eway_bill_no)
+                                        <span class="font-mono text-emerald-700 font-semibold">{{ $inv->eway_bill_no }}</span>
+                                    @elseif($inv->requires_eway_bill)
+                                        <div class="inline-flex items-center gap-2">
+                                            <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold text-[10px]">Required</span>
+                                            <a href="{{ route('invoices.eway.json', $inv) }}" class="text-indigo-600 hover:underline font-semibold">JSON</a>
+                                        </div>
+                                    @else
+                                        <span class="text-slate-400">N/A</span>
+                                    @endif
+                                </td>
+                                <td class="px-4 py-3 text-right font-mono text-xs font-bold tabular-nums text-slate-900 whitespace-nowrap">
                                     ₹{{ number_format((float) $inv->grand_total, 2) }}
+                                </td>
+                                <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                                    <a href="{{ route('print.show', ['invoice' => $inv, 'format' => 'a4']) }}" target="_blank"
+                                       class="inline-block px-2 py-1 text-xs rounded border border-slate-200 text-slate-700 hover:bg-slate-100">A4</a>
+                                    <a href="{{ route('print.show', ['invoice' => $inv, 'format' => 'thermal_80mm']) }}" target="_blank"
+                                       class="inline-block px-2 py-1 text-xs rounded border border-slate-200 text-slate-700 hover:bg-slate-100">80mm</a>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="3" class="px-4 py-8 text-center text-xs text-slate-400">
+                                <td colspan="7" class="px-4 py-8 text-center text-xs text-slate-400">
                                     No tax invoices issued yet.
                                 </td>
                             </tr>

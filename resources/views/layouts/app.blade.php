@@ -111,11 +111,18 @@
             <div x-show="!sidebarCollapsed" class="pt-4 pb-1 px-2.5 text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Owner Only</div>
             <div x-show="sidebarCollapsed" class="my-2 border-t border-slate-800"></div>
 
-            <a href="{{ route('credit-notes.index') }}" title="Credit Notes (Returns)"
-               class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg {{ request()->routeIs('credit-notes.*') ? 'bg-slate-800 text-white font-semibold' : 'hover:bg-slate-800/60' }}"
+            <a href="{{ route('purchases.index') }}" title="Purchases & Stock-In"
+               class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg {{ request()->routeIs('purchases.*') ? 'bg-slate-800 text-white font-semibold' : 'hover:bg-slate-800/60' }}"
+               :class="sidebarCollapsed ? 'justify-center' : ''">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                <span x-show="!sidebarCollapsed" class="truncate">Purchases &amp; Stock-In</span>
+            </a>
+
+            <a href="{{ route('purchase-returns.index') }}" title="Debit Notes (Vendor Returns)"
+               class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg {{ request()->routeIs('purchase-returns.*') ? 'bg-slate-800 text-white font-semibold' : 'hover:bg-slate-800/60' }}"
                :class="sidebarCollapsed ? 'justify-center' : ''">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
-                <span x-show="!sidebarCollapsed" class="truncate">Credit Notes (Returns)</span>
+                <span x-show="!sidebarCollapsed" class="truncate">Debit Notes (Vendor Returns)</span>
             </a>
 
             <a href="{{ route('suppliers.index') }}" title="Suppliers"
@@ -123,13 +130,6 @@
                :class="sidebarCollapsed ? 'justify-center' : ''">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>
                 <span x-show="!sidebarCollapsed" class="truncate">Suppliers</span>
-            </a>
-
-            <a href="{{ route('purchases.index') }}" title="Purchases (GSTR-2B ITC)"
-               class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg {{ request()->routeIs('purchases.*') ? 'bg-slate-800 text-white font-semibold' : 'hover:bg-slate-800/60' }}"
-               :class="sidebarCollapsed ? 'justify-center' : ''">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-                <span x-show="!sidebarCollapsed" class="truncate">Purchases (GSTR-2B ITC)</span>
             </a>
 
             <a href="{{ route('reports.index') }}" title="GST Reports & Exports"
@@ -204,9 +204,9 @@
 
             @can('is-owner')
                 <div class="pt-4 pb-1 px-3 text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Owner Only</div>
-                <a href="{{ route('credit-notes.index') }}" class="flex items-center px-3 py-2.5 rounded-lg {{ request()->routeIs('credit-notes.*') ? 'bg-slate-800 text-white font-semibold' : 'hover:bg-slate-800/60' }}">Credit Notes (Returns)</a>
+                <a href="{{ route('purchases.index') }}" class="flex items-center px-3 py-2.5 rounded-lg {{ request()->routeIs('purchases.*') ? 'bg-slate-800 text-white font-semibold' : 'hover:bg-slate-800/60' }}">Purchases &amp; Stock-In</a>
+                <a href="{{ route('purchase-returns.index') }}" class="flex items-center px-3 py-2.5 rounded-lg {{ request()->routeIs('purchase-returns.*') ? 'bg-slate-800 text-white font-semibold' : 'hover:bg-slate-800/60' }}">Debit Notes (Vendor Returns)</a>
                 <a href="{{ route('suppliers.index') }}" class="flex items-center px-3 py-2.5 rounded-lg {{ request()->routeIs('suppliers.*') ? 'bg-slate-800 text-white font-semibold' : 'hover:bg-slate-800/60' }}">Suppliers</a>
-                <a href="{{ route('purchases.index') }}" class="flex items-center px-3 py-2.5 rounded-lg {{ request()->routeIs('purchases.*') ? 'bg-slate-800 text-white font-semibold' : 'hover:bg-slate-800/60' }}">Purchases (GSTR-2B ITC)</a>
                 <a href="{{ route('reports.index') }}" class="flex items-center px-3 py-2.5 rounded-lg {{ request()->routeIs('reports.*') ? 'bg-slate-800 text-white font-semibold' : 'hover:bg-slate-800/60' }}">GST Reports &amp; Exports</a>
                 <a href="{{ route('settings.edit') }}" class="flex items-center px-3 py-2.5 rounded-lg {{ request()->routeIs('settings.*') ? 'bg-slate-800 text-white font-semibold' : 'hover:bg-slate-800/60' }}">Shop &amp; Printer Settings</a>
             @endcan
